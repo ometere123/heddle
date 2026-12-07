@@ -21,7 +21,7 @@ fn heddle_unwind_commits_with_real_jupiter_and_real_phoenix() {
 
     let lots = route.in_amount / ATOMS_PER_LOT; // 400 lots = 4 SOL
     let order = w.reduce_only_buy(lots, 59.58 * 1.05, 1);
-    let params = w.unwind_params(lots, route.out_threshold, 50, order_price_ticks(&order));
+    let params = w.unwind_params(lots, route.out_threshold, 50, order_price_ticks(&order), 5_000_000);
 
     let mut ixs = vec![compute_budget_limit(1_000_000), w.pre_ix(&params)];
     ixs.extend(route.setup.clone());
@@ -39,4 +39,6 @@ fn heddle_unwind_commits_with_real_jupiter_and_real_phoenix() {
     }
     assert!(sent.ok, "expected the authorized unwind to commit: {:?} {:?}", sent.error, sent.guard_error);
     assert_eq!(w.position_lots(), -350);
+    let (pre, post) = (sent.pre_record().expect("pre record"), sent.receipt().expect("receipt"));
+    println!("equity before={} after={} cost={}", pre.equity, post.equity_after, pre.equity - post.equity_after);
 }

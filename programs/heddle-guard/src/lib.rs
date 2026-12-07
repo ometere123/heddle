@@ -17,6 +17,9 @@
 //!            perp  : P_after = P_before -/+ n, never through zero (individually)
 //!            both  : E_after = E_before, E = S + P * atoms_per_lot   (aggregate)
 //!            quote : proceeds >= authorized minimum
+//!            cost  : USDC equity A = W + C + Q + F (wallet USDC + Phoenix collateral + signed
+//!                    quote basis + unsettled funding) >= the authorised floor, i.e. the combined
+//!                    unwind cost (paired spread + fees) is within the authorised bound
 //!          otherwise it fails and the whole transaction reverts. On success it emits a receipt
 //!          record built from the measured state, not from the intent.
 //!
@@ -34,11 +37,12 @@ extern crate alloc;
 use alloc::vec::Vec;
 
 use heddle_ix::{
-    GuardError, Params, Receipt, IX_POST, IX_PRE, OP_UNWIND, PARAMS_LEN, RECEIPT_VERSION,
+    GuardError, Params, PreRecord, Receipt, IX_POST, IX_PRE, OP_UNWIND, PARAMS_LEN, RECEIPT_VERSION,
     SPOT_NATIVE_SOL, SPOT_TOKEN,
 };
+use phoenix_rise::accounts::global_config::GlobalConfig;
 use phoenix_rise::accounts::perp_asset_map::PerpAssetMap;
-use phoenix_rise::ix::hawkeye::{decode_hawkeye_return, ViewAssetReturn};
+use phoenix_rise::ix::hawkeye::{decode_hawkeye_return, ViewAssetReturn, ViewMarginReturn};
 use phoenix_rise::ix::{HawkeyeInstruction, PhoenixInstruction};
 use pinocchio::{
     account_info::AccountInfo,
@@ -60,6 +64,7 @@ use pinocchio_pubkey::pubkey;
 // ---- well-known programs (mainnet addresses; also used by the LiteSVM localnet) -----------------
 const PHOENIX: Pubkey = pubkey!("EtrnLzgbS7nMMy5fbD42kXiUzGg8XQzJ972Xtk1cjWih");
 const HAWKEYE: Pubkey = pubkey!("RiSeVw3ZjNfsaXPRb4mgaqYaEEt41pNNJoDvVh7pgQj");
+const EMBER: Pubkey = pubkey!("EMBERpYNE6ehWmXymZZS2skiFmCa9V5dp14e1iduM5qy");
 const JUPITER_V6: Pubkey = pubkey!("JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4");
 const TOKEN: Pubkey = pubkey!("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
 const ATA: Pubkey = pubkey!("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
@@ -78,7 +83,8 @@ const A_HAWKEYE: usize = 5;
 const A_GLOBAL_CONFIG: usize = 6;
 const A_ASSET_MAP: usize = 7;
 const A_TRADER: usize = 8;
-const A_DYNAMIC: usize = 9; // gti_count x GlobalTraderIndex, then atb_count x ActiveTraderBuffer
+const A_EMBER_STATE: usize = 9; // Ember's state PDA: proves wallet USDC <-> Phoenix collateral is a 1:1 wrap
+const A_DYNAMIC: usize = 10; // gti_count x GlobalTraderIndex, then atb_count x ActiveTraderBuffer
 const MAX_DYNAMIC: usize = 16;
 
 // Phoenix `OrderPacketKind` (borsh) variant tags and flags used by `PlaceMarketOrder`.
@@ -102,6 +108,14 @@ const TRADER_AUTHORITY_OFFSET: usize = 8 + 16 + 32;
 
 // SPL token account layout
 const TOKEN_ACCOUNT_LEN: usize = 165;
+
+// Ember state account (owned by the Ember program, PDA [phoenix_program_id, "state"]):
+// discriminator(8) | authority(32) | usdc_mint(32) | collateral(wrapper)_mint(32) | ... = 136 bytes.
+// Layout verified against the pinned Ember binary (fixtures/programs.lock.json) in harness/tests/accounting.rs.
+const EMBER_STATE_LEN: usize = 136;
+const EMBER_STATE_DISC: [u8; 8] = [0x8e, 0xce, 0x0b, 0xb1, 0x3f, 0x9d, 0x37, 0x62];
+const EMBER_USDC_OFFSET: usize = 40;
+const EMBER_WRAPPER_OFFSET: usize = 72;
 
 entrypoint!(process_instruction);
 
@@ -174,6 +188,7 @@ fn validate_params_shape(p: &Params) -> ProgramResult {
         && p.spot_sell_atoms > 0
         && p.perp_reduce_lots > 0
         && p.perp_price_limit_ticks > 0
+        && p.equity_before_max_atoms >= p.equity_after_min_atoms // the cost bound is >= 0
         && (p.spot_mode != SPOT_NATIVE_SOL || p.spot_mint == WSOL);
     if ok {
         Ok(())
@@ -215,6 +230,12 @@ impl<'a> Ctx<'a> {
         if accounts[A_IX_SYSVAR].key() != &IX_SYSVAR
             || accounts[A_PHOENIX].key() != &PHOENIX
             || accounts[A_HAWKEYE].key() != &HAWKEYE
+        {
+            return Err(err(GuardError::WrongAccount));
+        }
+        // Ember's state PDA, owned by Ember (only Ember could have written the mint mapping in it).
+        if accounts[A_EMBER_STATE].key() != &find_program_address(&[PHOENIX.as_ref(), b"state"], &EMBER).0
+            || !accounts[A_EMBER_STATE].is_owned_by(&EMBER)
         {
             return Err(err(GuardError::WrongAccount));
         }
@@ -604,8 +625,8 @@ fn quote_amount(ctx: &Ctx, p: &Params) -> Result<u64, ProgramError> {
     token_amount(ctx.quote(), ctx.authority().key(), &p.quote_mint)
 }
 
-/// Signed perp position (base lots) for `asset_id`, read from Phoenix through Hawkeye.
-fn perp_position_lots(ctx: &Ctx, p: &Params) -> Result<i64, ProgramError> {
+/// Run one Hawkeye view over the user's trader and return its verified return data.
+fn hawkeye_view(ctx: &Ctx, data: &[u8]) -> Result<Vec<u8>, ProgramError> {
     let a = ctx.accounts;
     let dynamic = &a[A_DYNAMIC..];
     let mut metas: Vec<AccountMeta> = Vec::with_capacity(4 + dynamic.len());
@@ -621,22 +642,114 @@ fn perp_position_lots(ctx: &Ctx, p: &Params) -> Result<i64, ProgramError> {
     }
     infos.push(&a[A_HAWKEYE]);
 
-    let mut data = [0u8; 16];
-    data[0..8].copy_from_slice(&HawkeyeInstruction::ViewMarginForAsset.discriminant());
-    data[8..12].copy_from_slice(&p.asset_id.to_le_bytes());
-    let ix = Instruction { program_id: &HAWKEYE, data: &data, accounts: &metas };
+    let ix = Instruction { program_id: &HAWKEYE, data, accounts: &metas };
     slice_invoke(&ix, &infos).map_err(|_| err(GuardError::HawkeyeFailure))?;
-
     let rd = get_return_data().ok_or(err(GuardError::HawkeyeFailure))?;
     if rd.program_id() != &HAWKEYE {
         return Err(err(GuardError::HawkeyeFailure));
     }
-    let view: ViewAssetReturn = decode_hawkeye_return(rd.as_slice(), "view_margin_for_asset")
+    Ok(rd.as_slice().to_vec())
+}
+
+/// One consistent reading of everything the conditions need. All quote-side values are USDC atoms
+/// (Phoenix quote lot == 1 atom of the 6-decimal quote token; see docs/ACCOUNTING.md).
+struct Snapshot {
+    /// Spot exposure under the authorised accounting mode (lamports or token atoms).
+    spot: u64,
+    /// W: wallet USDC (canonical associated token account of the authorised quote mint).
+    wallet_quote: u64,
+    /// P: signed SOL-PERP position in base lots.
+    base_lots: i64,
+    /// C: Phoenix collateral (deposited USDC, realised P&L and fees, settled funding).
+    collateral: i64,
+    /// Q: signed quote basis of the open position (virtual quote lots).
+    basis: i64,
+    /// F: unsettled funding.
+    funding: i64,
+    /// A = W + C + Q + F.
+    equity: i64,
+    /// `true` when the Phoenix account is inside the supported accounting model.
+    supported: bool,
+}
+
+/// Is the trader inside the smallest model we can prove (docs/ACCOUNTING.md §Eligibility)?
+/// Cross-margin parent trader (checked separately by PDA), exactly the supported position (or none
+/// once fully closed), no other markets' positions or orders, no spot collateral held inside
+/// Phoenix, not liquidatable, and no stale basis on a flat position.
+fn supported_account(m: &ViewMarginReturn, a: &ViewAssetReturn) -> bool {
+    let flat = a.base_lots == 0;
+    let eff = (m.collateral_quote_lots as i128)
+        + (m.discounted_unrealized_pnl_quote_lots as i128)
+        + (m.unsettled_funding_quote_lots as i128);
+    m.is_liquidatable == 0
+        && m.position_count == if flat { 0 } else { 1 }
+        // flat => nothing may linger: a stale virtual quote would be double-counted against collateral
+        && (!flat || (a.virtual_quote_lots == 0 && a.unsettled_funding_quote_lots == 0))
+        // effective collateral = deposited USDC + discounted uPnL + funding exactly, i.e. no SOL/cbBTC
+        // spot collateral is credited inside Phoenix (it would be invisible to the USDC accounting)
+        && (m.effective_collateral_quote_lots as i128) == eff
+        // every unit of margin and funding belongs to the authorised market
+        && m.initial_margin_quote_lots == a.initial_margin_quote_lots
+        && m.maintenance_margin_quote_lots == a.maintenance_margin_quote_lots
+        && m.unsettled_funding_quote_lots == a.unsettled_funding_quote_lots
+}
+
+fn snapshot(ctx: &Ctx, p: &Params) -> Result<Snapshot, ProgramError> {
+    let spot = spot_exposure(ctx, p)?;
+    let wallet_quote = quote_amount(ctx, p)?;
+
+    let mraw = hawkeye_view(ctx, &HawkeyeInstruction::ViewMargin.discriminant())?;
+    let margin: ViewMarginReturn =
+        decode_hawkeye_return(&mraw, "view_margin").map_err(|_| err(GuardError::HawkeyeFailure))?;
+
+    let mut data = [0u8; 16];
+    data[0..8].copy_from_slice(&HawkeyeInstruction::ViewMarginForAsset.discriminant());
+    data[8..12].copy_from_slice(&p.asset_id.to_le_bytes());
+    let araw = hawkeye_view(ctx, &data)?;
+    let asset: ViewAssetReturn = decode_hawkeye_return(&araw, "view_margin_for_asset")
         .map_err(|_| err(GuardError::HawkeyeFailure))?;
-    if view.asset_id != p.asset_id {
+    if asset.asset_id != p.asset_id {
         return Err(err(GuardError::HawkeyeFailure));
     }
-    Ok(view.base_lots)
+
+    let equity = (wallet_quote as i128)
+        .checked_add(margin.collateral_quote_lots as i128)
+        .and_then(|v| v.checked_add(asset.virtual_quote_lots as i128))
+        .and_then(|v| v.checked_add(asset.unsettled_funding_quote_lots as i128))
+        .ok_or(err(GuardError::Overflow))?;
+    Ok(Snapshot {
+        spot,
+        wallet_quote,
+        base_lots: asset.base_lots,
+        collateral: margin.collateral_quote_lots,
+        basis: asset.virtual_quote_lots,
+        funding: asset.unsettled_funding_quote_lots,
+        equity: i64::try_from(equity).map_err(|_| err(GuardError::Overflow))?,
+        supported: supported_account(&margin, &asset),
+    })
+}
+
+/// Wallet USDC and Phoenix collateral are the same unit only if Ember (Phoenix's USDC proxy) wraps
+/// exactly the authorised quote mint into exactly Phoenix's canonical collateral mint. Ember wraps
+/// and unwraps the same atomic amount 1:1 (docs.phoenix.trade, Collateral → Ember), and one Phoenix
+/// quote lot is one atom of that 6-decimal token; both are exercised against the real binaries.
+fn check_quote_mapping(ctx: &Ctx, p: &Params) -> ProgramResult {
+    let ember = ctx.accounts[A_EMBER_STATE]
+        .try_borrow_data()
+        .map_err(|_| err(GuardError::QuoteMappingMismatch))?;
+    if ember.len() != EMBER_STATE_LEN || ember[0..8] != EMBER_STATE_DISC {
+        return Err(err(GuardError::QuoteMappingMismatch));
+    }
+    let cfg = ctx.accounts[A_GLOBAL_CONFIG]
+        .try_borrow_data()
+        .map_err(|_| err(GuardError::WrongAccount))?;
+    let cfg = GlobalConfig::try_from_account_bytes(&cfg).map_err(|_| err(GuardError::WrongAccount))?;
+    if ember[EMBER_USDC_OFFSET..EMBER_USDC_OFFSET + 32] != p.quote_mint[..]
+        || ember[EMBER_WRAPPER_OFFSET..EMBER_WRAPPER_OFFSET + 32] != cfg.canonical_token_mint_key()[..]
+    {
+        return Err(err(GuardError::QuoteMappingMismatch));
+    }
+    Ok(())
 }
 
 /// Facts about the authorised market, read from Phoenix's own `PerpAssetMap` (never from the client).
@@ -685,9 +798,9 @@ fn check_authorization(p: &Params, market: &Market) -> Result<u64, ProgramError>
     if implied != p.spot_sell_atoms as u128 {
         return Err(err(GuardError::LotSizeMismatch));
     }
-    // Reduce toward zero, never through it.
+    // Supported workflow: reduce a SHORT toward zero, never through it (a short must not become a long).
     let p0 = p.expected_perp_before;
-    if p0 == 0 || (p.perp_reduce_lots as u128) > p0.unsigned_abs() as u128 {
+    if p0 >= 0 || (p.perp_reduce_lots as u128) > p0.unsigned_abs() as u128 {
         return Err(err(GuardError::DirectionViolation));
     }
     Ok(k)
@@ -695,23 +808,49 @@ fn check_authorization(p: &Params, market: &Market) -> Result<u64, ProgramError>
 
 fn expected_perp_after(p: &Params) -> Result<i64, ProgramError> {
     let n = i64::try_from(p.perp_reduce_lots).map_err(|_| err(GuardError::Overflow))?;
-    let p0 = p.expected_perp_before;
-    if p0 < 0 { p0.checked_add(n) } else { p0.checked_sub(n) }.ok_or(err(GuardError::Overflow))
+    p.expected_perp_before.checked_add(n).ok_or(err(GuardError::Overflow))
 }
 
 fn pre(ctx: &Ctx, p: &Params, market: &Market) -> ProgramResult {
     check_authorization(p, market)?;
 
-    let s0 = spot_exposure(ctx, p)?;
-    if s0 != p.expected_spot_before || s0 < p.spot_sell_atoms {
+    let s = snapshot(ctx, p)?;
+    // stale-state guard: the live state must be the state the user reviewed
+    if s.spot != p.expected_spot_before || s.spot < p.spot_sell_atoms {
         return Err(err(GuardError::StaleSpotState));
     }
-    if quote_amount(ctx, p)? != p.expected_quote_before {
+    if s.wallet_quote != p.expected_quote_before {
         return Err(err(GuardError::StaleQuoteState));
     }
-    if perp_position_lots(ctx, p)? != p.expected_perp_before {
+    if s.base_lots != p.expected_perp_before {
         return Err(err(GuardError::StalePerpState));
     }
+    // accounting model: only what we can prove
+    if !s.supported {
+        return Err(err(GuardError::UnsupportedAccount));
+    }
+    check_quote_mapping(ctx, p)?;
+    // the state must not be *better* than quoted, or the cost allowance would silently widen
+    if s.equity > p.equity_before_max_atoms {
+        return Err(err(GuardError::EquityAboveCeiling));
+    }
+
+    let rec = PreRecord {
+        version: 1,
+        spot_mode: p.spot_mode,
+        asset_id: p.asset_id,
+        nonce: p.nonce,
+        slot: Clock::get()?.slot,
+        spot: s.spot,
+        perp_lots: s.base_lots,
+        wallet_quote: s.wallet_quote,
+        collateral: s.collateral,
+        quote_basis: s.basis,
+        funding: s.funding,
+        equity: s.equity,
+        equity_before_max: p.equity_before_max_atoms,
+    };
+    sol_log_data(&[&rec.encode()]);
     Ok(())
 }
 
@@ -722,9 +861,8 @@ fn post(ctx: &Ctx, p: &Params, market: &Market) -> ProgramResult {
     let q0 = p.expected_quote_before;
     let p0 = p.expected_perp_before;
 
-    let s1 = spot_exposure(ctx, p)?;
-    let q1 = quote_amount(ctx, p)?;
-    let p1 = perp_position_lots(ctx, p)?;
+    let s = snapshot(ctx, p)?;
+    let (s1, q1, p1) = (s.spot, s.wallet_quote, s.base_lots);
 
     // 1. individual legs, exactly as authorized
     if Some(s1) != s0.checked_sub(p.spot_sell_atoms) {
@@ -744,10 +882,20 @@ fn post(ctx: &Ctx, p: &Params, market: &Market) -> ProgramResult {
     if e0 != e1 {
         return Err(err(GuardError::ExposureInvariantViolated));
     }
-    // 3. proceeds
+    // 3. proceeds actually received in the designated wallet account
     let need = q0.checked_add(p.quote_min_out_atoms).ok_or(err(GuardError::Overflow))?;
     if q1 < need {
         return Err(err(GuardError::ProceedsBelowMinimum));
+    }
+    // 4. combined unwind cost: the measured USDC equity may not fall below the authorised floor.
+    //    (The wallet, collateral, basis and funding terms are all read from live state here; the
+    //    reference price cancels because the net SOL exposure is exactly preserved by check 2.)
+    if !s.supported {
+        return Err(err(GuardError::UnsupportedAccount));
+    }
+    check_quote_mapping(ctx, p)?;
+    if s.equity < p.equity_after_min_atoms {
+        return Err(err(GuardError::CostBoundViolated));
     }
 
     let receipt = Receipt {
@@ -768,6 +916,13 @@ fn post(ctx: &Ctx, p: &Params, market: &Market) -> ProgramResult {
         atoms_per_lot: k,
         exposure_before: e0,
         exposure_after: e1,
+        equity_after: s.equity,
+        collateral_after: s.collateral,
+        quote_basis_after: s.basis,
+        funding_after: s.funding,
+        equity_before_max: p.equity_before_max_atoms,
+        equity_after_min: p.equity_after_min_atoms,
+        quote_min_out: p.quote_min_out_atoms,
     };
     sol_log_data(&[&receipt.encode()]);
     Ok(())

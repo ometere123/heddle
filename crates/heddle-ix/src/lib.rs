@@ -11,8 +11,12 @@ pub const IX_PRE: u8 = 0;
 /// `Post` instruction tag: verifies the final state against the authorization.
 pub const IX_POST: u8 = 1;
 
-/// Wire-format version. v2 adds `perp_price_limit_ticks` (the authorised worst perp price).
-pub const PARAMS_VERSION: u8 = 2;
+/// Wire-format version.
+/// v2 added `perp_price_limit_ticks` (the authorised worst perp price).
+/// v3 adds the combined-cost condition: `equity_before_max_atoms` / `equity_after_min_atoms`
+/// (see docs/ACCOUNTING.md). v2 authorizations are rejected by a v3 guard (`BadParams`): the
+/// version byte is checked first, so formats can never be confused.
+pub const PARAMS_VERSION: u8 = 3;
 
 /// Operation kinds. Only the matched unwind is implemented in v1.
 pub const OP_UNWIND: u8 = 1;
@@ -26,7 +30,7 @@ pub const OP_UNWIND: u8 = 1;
 pub const SPOT_TOKEN: u8 = 0;
 pub const SPOT_NATIVE_SOL: u8 = 1;
 
-pub const PARAMS_LEN: usize = 148;
+pub const PARAMS_LEN: usize = 164;
 /// `Pre` instruction data: tag + params.
 pub const IX_DATA_LEN: usize = 1 + PARAMS_LEN;
 /// `Post` instruction data: the tag only. Its parameters are read from the unique `Pre`
@@ -45,7 +49,10 @@ pub struct Params {
     pub asset_id: u32,
     pub gti_count: u8,
     pub atb_count: u8,
-    /// Reserved for the cross-venue price-coherence bound (0 = disabled).
+    /// RESERVED, must be 0. This is *not* the combined-cost bound: that bound is expressed in USDC
+    /// atoms as `equity_before_max_atoms - equity_after_min_atoms`. Basis (perp-vs-spot price
+    /// difference) in basis points would need its own, separately defined semantics before it may
+    /// be activated; until then a non-zero value is rejected.
     pub max_basis_bps: u16,
     /// Operation id, echoed into the receipt.
     pub nonce: u64,
@@ -67,6 +74,14 @@ pub struct Params {
     pub perp_price_limit_ticks: u64,
     pub spot_mint: [u8; 32],
     pub quote_mint: [u8; 32],
+    /// Combined-cost condition, part 1: the live USDC-denominated account equity
+    /// `A = W + C + Q + F` (wallet USDC + Phoenix collateral + signed quote basis + unsettled
+    /// funding, in USDC atoms) at `Pre` must be at most this. It stops a *better-than-quoted* state
+    /// from silently widening the cost allowance.
+    pub equity_before_max_atoms: i64,
+    /// Combined-cost condition, part 2: the equity at `Post` must be at least this. Together:
+    /// `cost = A_before - A_after <= equity_before_max_atoms - equity_after_min_atoms`.
+    pub equity_after_min_atoms: i64,
 }
 
 fn put_u64(buf: &mut [u8], at: usize, v: u64) {
@@ -92,7 +107,8 @@ impl Params {
     /// 10..12 max_basis_bps, 12..20 nonce, 20..28 valid_until_slot, 28..36 expected_spot_before,
     /// 36..44 expected_perp_before, 44..52 expected_quote_before, 52..60 spot_sell_atoms,
     /// 60..68 perp_reduce_lots, 68..76 quote_min_out_atoms, 76..84 perp_price_limit_ticks,
-    /// 84..116 spot_mint, 116..148 quote_mint.
+    /// 84..116 spot_mint, 116..148 quote_mint, 148..156 equity_before_max_atoms (i64),
+    /// 156..164 equity_after_min_atoms (i64).
     pub fn encode(&self) -> [u8; PARAMS_LEN] {
         let mut b = [0u8; PARAMS_LEN];
         b[0] = self.version;
@@ -114,6 +130,8 @@ impl Params {
         put_u64(&mut b, 76, self.perp_price_limit_ticks);
         b[84..116].copy_from_slice(&self.spot_mint);
         b[116..148].copy_from_slice(&self.quote_mint);
+        put_i64(&mut b, 148, self.equity_before_max_atoms);
+        put_i64(&mut b, 156, self.equity_after_min_atoms);
         b
     }
 
@@ -146,6 +164,8 @@ impl Params {
             perp_price_limit_ticks: get_u64(b, 76),
             spot_mint,
             quote_mint,
+            equity_before_max_atoms: get_i64(b, 148),
+            equity_after_min_atoms: get_i64(b, 156),
         })
     }
 }
@@ -184,6 +204,20 @@ pub enum GuardError {
     PriceBoundViolated = 6025,
     /// The spot leg is not exactly one Jupiter route touching the authorised spot and quote accounts.
     SpotLegMismatch = 6026,
+    /// Combined-cost bound broken: the measured USDC equity after the unwind is below the floor
+    /// the user authorised (`equity_after_min_atoms`).
+    CostBoundViolated = 6027,
+    /// At `Pre` the live USDC equity is above the ceiling the user authorised
+    /// (`equity_before_max_atoms`): the state is better than quoted, so the cost allowance would
+    /// silently widen. Fail-safe: re-quote.
+    EquityAboveCeiling = 6028,
+    /// The Phoenix account is outside the supported accounting model (not the cross-margin parent,
+    /// other positions/orders, spot collateral inside Phoenix, liquidatable, stale basis on a flat
+    /// position, or inconsistent Hawkeye views). Nothing is guessed: unsupported means refused.
+    UnsupportedAccount = 6029,
+    /// Wallet USDC and Phoenix collateral are not provably the same denomination: Ember's state must
+    /// wrap exactly the authorised quote mint into exactly Phoenix's canonical collateral mint.
+    QuoteMappingMismatch = 6030,
 }
 
 impl GuardError {
@@ -220,6 +254,10 @@ impl GuardError {
             6024 => OrderMismatch,
             6025 => PriceBoundViolated,
             6026 => SpotLegMismatch,
+            6027 => CostBoundViolated,
+            6028 => EquityAboveCeiling,
+            6029 => UnsupportedAccount,
+            6030 => QuoteMappingMismatch,
             _ => return None,
         })
     }
@@ -253,6 +291,10 @@ impl GuardError {
             OrderMismatch => "OrderMismatch",
             PriceBoundViolated => "PriceBoundViolated",
             SpotLegMismatch => "SpotLegMismatch",
+            CostBoundViolated => "CostBoundViolated",
+            EquityAboveCeiling => "EquityAboveCeiling",
+            UnsupportedAccount => "UnsupportedAccount",
+            QuoteMappingMismatch => "QuoteMappingMismatch",
         }
     }
 }
@@ -261,8 +303,12 @@ impl GuardError {
 /// `Program data: <base64>`). Receipts are therefore derived from execution evidence, never from
 /// the frontend's intended parameters.
 pub const RECEIPT_MAGIC: [u8; 8] = *b"HDDLRCPT";
-pub const RECEIPT_VERSION: u8 = 1;
-pub const RECEIPT_LEN: usize = 8 + 8 + 8 + 8 + 8 * 8 + 8 + 16 + 16;
+pub const RECEIPT_VERSION: u8 = 2;
+pub const RECEIPT_LEN: usize = 8 + 8 + 8 + 8 + 8 * 8 + 8 + 16 + 16 + 7 * 8;
+/// `Pre` emits this record (the measured *before* state) so that the actual combined cost can be
+/// recomputed from on-chain evidence alone: `cost = pre.equity - receipt.equity_after`.
+pub const PRE_RECORD_MAGIC: [u8; 8] = *b"HDDLPRE1";
+pub const PRE_RECORD_LEN: usize = 16 + 10 * 8;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Receipt {
@@ -285,6 +331,19 @@ pub struct Receipt {
     /// Net directional exposure in base atoms: spot + perp_lots * atoms_per_lot.
     pub exposure_before: i128,
     pub exposure_after: i128,
+    /// USDC-denominated account equity after the unwind: wallet USDC + Phoenix collateral + signed
+    /// quote basis + unsettled funding (USDC atoms). See docs/ACCOUNTING.md.
+    pub equity_after: i64,
+    /// Remaining Phoenix collateral (venue collateral, not spendable USDC), quote lots == USDC atoms.
+    pub collateral_after: i64,
+    /// Signed quote basis (virtual quote position) after the unwind.
+    pub quote_basis_after: i64,
+    /// Unsettled funding after the unwind.
+    pub funding_after: i64,
+    /// Echo of the authorised bounds the guard enforced.
+    pub equity_before_max: i64,
+    pub equity_after_min: i64,
+    pub quote_min_out: u64,
 }
 
 impl Receipt {
@@ -310,6 +369,13 @@ impl Receipt {
         put_u64(&mut b, 96, self.atoms_per_lot);
         b[104..120].copy_from_slice(&self.exposure_before.to_le_bytes());
         b[120..136].copy_from_slice(&self.exposure_after.to_le_bytes());
+        put_i64(&mut b, 136, self.equity_after);
+        put_i64(&mut b, 144, self.collateral_after);
+        put_i64(&mut b, 152, self.quote_basis_after);
+        put_i64(&mut b, 160, self.funding_after);
+        put_i64(&mut b, 168, self.equity_before_max);
+        put_i64(&mut b, 176, self.equity_after_min);
+        put_u64(&mut b, 184, self.quote_min_out);
         b
     }
 
@@ -339,6 +405,77 @@ impl Receipt {
             atoms_per_lot: get_u64(b, 96),
             exposure_before: i128::from_le_bytes(eb),
             exposure_after: i128::from_le_bytes(ea),
+            equity_after: get_i64(b, 136),
+            collateral_after: get_i64(b, 144),
+            quote_basis_after: get_i64(b, 152),
+            funding_after: get_i64(b, 160),
+            equity_before_max: get_i64(b, 168),
+            equity_after_min: get_i64(b, 176),
+            quote_min_out: get_u64(b, 184),
+        })
+    }
+}
+
+/// The measured *before* state, logged by `Pre`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PreRecord {
+    pub version: u8,
+    pub spot_mode: u8,
+    pub asset_id: u32,
+    pub nonce: u64,
+    pub slot: u64,
+    pub spot: u64,
+    pub perp_lots: i64,
+    /// Wallet USDC (atoms of the authorised quote mint).
+    pub wallet_quote: u64,
+    /// Phoenix collateral (quote lots == USDC atoms).
+    pub collateral: i64,
+    pub quote_basis: i64,
+    pub funding: i64,
+    /// `wallet_quote + collateral + quote_basis + funding`.
+    pub equity: i64,
+    pub equity_before_max: i64,
+}
+
+impl PreRecord {
+    /// Layout: magic(8) | version u8, spot_mode u8, pad u16, asset_id u32 | 10 x u64/i64.
+    pub fn encode(&self) -> [u8; PRE_RECORD_LEN] {
+        let mut b = [0u8; PRE_RECORD_LEN];
+        b[0..8].copy_from_slice(&PRE_RECORD_MAGIC);
+        b[8] = self.version;
+        b[9] = self.spot_mode;
+        b[12..16].copy_from_slice(&self.asset_id.to_le_bytes());
+        put_u64(&mut b, 16, self.nonce);
+        put_u64(&mut b, 24, self.slot);
+        put_u64(&mut b, 32, self.spot);
+        put_i64(&mut b, 40, self.perp_lots);
+        put_u64(&mut b, 48, self.wallet_quote);
+        put_i64(&mut b, 56, self.collateral);
+        put_i64(&mut b, 64, self.quote_basis);
+        put_i64(&mut b, 72, self.funding);
+        put_i64(&mut b, 80, self.equity);
+        put_i64(&mut b, 88, self.equity_before_max);
+        b
+    }
+
+    pub fn decode(b: &[u8]) -> Option<Self> {
+        if b.len() != PRE_RECORD_LEN || b[0..8] != PRE_RECORD_MAGIC {
+            return None;
+        }
+        Some(Self {
+            version: b[8],
+            spot_mode: b[9],
+            asset_id: u32::from_le_bytes([b[12], b[13], b[14], b[15]]),
+            nonce: get_u64(b, 16),
+            slot: get_u64(b, 24),
+            spot: get_u64(b, 32),
+            perp_lots: get_i64(b, 40),
+            wallet_quote: get_u64(b, 48),
+            collateral: get_i64(b, 56),
+            quote_basis: get_i64(b, 64),
+            funding: get_i64(b, 72),
+            equity: get_i64(b, 80),
+            equity_before_max: get_i64(b, 88),
         })
     }
 }
@@ -386,6 +523,8 @@ mod tests {
             perp_price_limit_ticks: 5_960_000,
             spot_mint: [1; 32],
             quote_mint: [2; 32],
+            equity_before_max_atoms: 10_446_000_000,
+            equity_after_min_atoms: -10_445_000_000,
         }
     }
 
@@ -426,18 +565,55 @@ mod tests {
             atoms_per_lot: 10,
             exposure_before: 0,
             exposure_after: 0,
+            equity_after: -3,
+            collateral_after: 9_998_447_204,
+            quote_basis_after: -7,
+            funding_after: 11,
+            equity_before_max: 12,
+            equity_after_min: -13,
+            quote_min_out: 14,
         };
         assert_eq!(Receipt::decode(&r.encode()), Some(r));
+        assert_eq!(r.encode().len(), RECEIPT_LEN);
+    }
+
+    #[test]
+    fn pre_record_roundtrip() {
+        let r = PreRecord {
+            version: 1,
+            spot_mode: SPOT_NATIVE_SOL,
+            asset_id: 0,
+            nonce: 5,
+            slot: 6,
+            spot: 7,
+            perp_lots: -8,
+            wallet_quote: 9,
+            collateral: 10,
+            quote_basis: -11,
+            funding: 12,
+            equity: 13,
+            equity_before_max: 14,
+        };
+        assert_eq!(PreRecord::decode(&r.encode()), Some(r));
+        assert_eq!(r.encode().len(), PRE_RECORD_LEN);
+    }
+
+    #[test]
+    fn v2_authorizations_are_rejected() {
+        let mut e = sample().encode();
+        e[0] = 2; // a v2 version byte on a v3 body
+        assert!(Params::decode(&e).is_none());
+        assert!(Params::decode(&e[..148]).is_none(), "the v2 length is rejected too");
     }
 
     #[test]
     fn error_codes_roundtrip() {
-        for c in 6000..=6026u32 {
+        for c in 6000..=6030u32 {
             let e = GuardError::from_code(c).expect("code in range");
             assert_eq!(e.code(), c);
             assert!(!e.name().is_empty());
         }
         assert!(GuardError::from_code(5999).is_none());
-        assert!(GuardError::from_code(6027).is_none());
+        assert!(GuardError::from_code(6031).is_none());
     }
 }

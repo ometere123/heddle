@@ -5,6 +5,10 @@ use std::path::PathBuf;
 use heddle_ix::{ids, GuardError, Params, IX_POST, IX_PRE, OP_UNWIND, PARAMS_VERSION, SPOT_NATIVE_SOL};
 use litesvm::types::{FailedTransactionMetadata, TransactionMetadata};
 use phoenix_rise_ix::admin::{MarketConfig, MarketFees};
+use phoenix_rise_ix::constants::{get_ember_state_address, get_ember_vault_address};
+use phoenix_rise_ix::create_ata::create_associated_token_account_idempotent_ix;
+use phoenix_rise_ix::deposit_funds::{create_deposit_funds_ix, DepositFundsParams};
+use phoenix_rise_ix::ember_deposit::{create_ember_deposit_ix, EmberDepositParams};
 use phoenix_rise_ix::types::Side;
 use phoenix_rise_litesvm_test::{
     sdk_localnet_seed_bytes, FixtureActor, FixturePrice, OrderOptions, OrderSize, SdkLocalnetContext,
@@ -136,6 +140,26 @@ impl Sent {
     }
 }
 
+impl Sent {
+    /// All `Program data:` log payloads (what `sol_log_data` emitted), decoded from base64.
+    pub fn program_data(&self) -> Vec<Vec<u8>> {
+        use base64::Engine;
+        self.logs
+            .iter()
+            .filter_map(|l| l.strip_prefix("Program data: "))
+            .filter_map(|b| base64::engine::general_purpose::STANDARD.decode(b.trim()).ok())
+            .collect()
+    }
+    /// The guard's `Pre` record (measured before-state), if the transaction got that far.
+    pub fn pre_record(&self) -> Option<heddle_ix::PreRecord> {
+        self.program_data().iter().find_map(|d| heddle_ix::PreRecord::decode(d))
+    }
+    /// The guard's `Post` receipt (measured after-state), present only if the unwind committed.
+    pub fn receipt(&self) -> Option<heddle_ix::Receipt> {
+        self.program_data().iter().find_map(|d| heddle_ix::Receipt::decode(d))
+    }
+}
+
 impl World {
     /// Build the exchange from the real mainnet Phoenix binaries and load the guard.
     ///
@@ -167,6 +191,7 @@ impl World {
         let user = ctx
             .add_actor(USER_SEED, user_collateral_usdc_atoms)
             .expect("add user actor");
+        canonicalise_usdc(&mut ctx);
         let user_key = Keypair::new_from_array(sdk_localnet_seed_bytes(
             &ctx.fixture.keypair_base_seed,
             &format!("actor:{USER_SEED}"),
@@ -193,6 +218,92 @@ impl World {
 
     pub fn user_pk(&self) -> Pubkey {
         self.user_key.pubkey()
+    }
+
+    /// Ember's state PDA (`[phoenix_program_id, "state"]` against the Ember program).
+    pub fn ember_state(&self) -> Pubkey {
+        get_ember_state_address().expect("ember state pda")
+    }
+
+    /// Phoenix's wrapped ("canonical") collateral mint; Ember wraps wallet USDC into it 1:1.
+    pub fn collateral_mint(&self) -> Pubkey {
+        self.ctx.phoenix_collateral_mint()
+    }
+
+    /// Set the user's canonical-USDC associated token account to exactly `atoms` (wallet USDC).
+    pub fn set_wallet_usdc(&mut self, atoms: u64) {
+        let (owner, mint, ata_key) = (self.user_pk(), usdc_mint(), self.user_usdc_ata());
+        let mut d = vec![0u8; 165];
+        d[0..32].copy_from_slice(mint.as_ref());
+        d[32..64].copy_from_slice(owner.as_ref());
+        d[64..72].copy_from_slice(&atoms.to_le_bytes());
+        d[108] = 1; // initialized
+        let lamports = self.ctx.svm.minimum_balance_for_rent_exemption(165);
+        self.ctx
+            .svm
+            .set_account(ata_key, Account { lamports, data: d, owner: token_program(), executable: false, rent_epoch: 0 })
+            .expect("set wallet usdc");
+    }
+
+    /// Deposit `atoms` of wallet USDC into Phoenix collateral through the REAL Ember program and the
+    /// REAL Phoenix `DepositFunds`. The wallet must already hold the atoms.
+    pub fn deposit_collateral(&mut self, atoms: u64) {
+        let user = self.user.clone();
+        let (authority, canonical) = (self.user_pk(), self.collateral_mint());
+        let wrapper_ata = ata(&authority, &canonical);
+        let ixs: Vec<Instruction> = vec![
+            create_associated_token_account_idempotent_ix(authority, authority, canonical).expect("ata").into(),
+            create_ember_deposit_ix(
+                EmberDepositParams::builder()
+                    .trader(authority)
+                    .usdc_mint(usdc_mint())
+                    .canonical_mint(canonical)
+                    .trader_usdc_account(self.user_usdc_ata())
+                    .trader_phoenix_account(wrapper_ata)
+                    .amount(atoms)
+                    .build()
+                    .expect("ember deposit params"),
+            )
+            .expect("ember deposit ix")
+            .into(),
+            create_deposit_funds_ix(
+                DepositFundsParams::builder()
+                    .trader(authority)
+                    .trader_account(self.trader_pk())
+                    .canonical_mint(canonical)
+                    .global_vault(pk(&self.ctx.fixture.addresses.global_vault))
+                    .trader_token_account(wrapper_ata)
+                    .global_trader_index(self.keys.gti.clone())
+                    .active_trader_buffer(self.keys.atb.clone())
+                    .amount(atoms)
+                    .build()
+                    .expect("deposit funds params"),
+            )
+            .expect("deposit funds ix")
+            .into(),
+        ];
+        self.ctx.try_send(ixs, &user).expect("deposit collateral");
+    }
+
+    /// The USDC-denominated account equity `A = W + C + Q + F` (docs/ACCOUNTING.md), read through
+    /// Phoenix's own Hawkeye views: the reference implementation the guard's on-chain code mirrors.
+    pub fn equity(&mut self) -> Equity {
+        let user = self.user.clone();
+        let m = self.ctx.margin(&user).expect("hawkeye margin view");
+        let a = self.ctx.position(&user, "SOL").expect("hawkeye asset view");
+        let wallet = self.token_amount_or_zero(&self.user_usdc_ata());
+        let total = wallet as i128
+            + m.collateral_quote_lots as i128
+            + a.virtual_quote_lots as i128
+            + a.unsettled_funding_quote_lots as i128;
+        Equity {
+            wallet,
+            collateral: m.collateral_quote_lots,
+            basis: a.virtual_quote_lots,
+            funding: a.unsettled_funding_quote_lots,
+            base_lots: a.base_lots,
+            total: i64::try_from(total).expect("equity fits i64"),
+        }
     }
     pub fn trader_pk(&self) -> Pubkey {
         pk(&self.user.trader_account)
@@ -275,6 +386,7 @@ impl World {
             AccountMeta::new_readonly(self.keys.global_config, false),
             AccountMeta::new_readonly(self.keys.perp_asset_map, false),
             AccountMeta::new_readonly(self.trader_pk(), false),
+            AccountMeta::new_readonly(self.ember_state(), false),
         ];
         m.extend(self.keys.gti.iter().map(|k| AccountMeta::new_readonly(*k, false)));
         m.extend(self.keys.atb.iter().map(|k| AccountMeta::new_readonly(*k, false)));
@@ -288,9 +400,11 @@ impl World {
         quote_min_out: u64,
         valid_for_slots: u64,
         perp_price_limit_ticks: u64,
+        max_cost_atoms: i64,
     ) -> Params {
         let slot = self.ctx.svm.get_sysvar::<solana_clock::Clock>().slot;
-        let perp = self.position_lots();
+        let eq = self.equity();
+        let perp = eq.base_lots;
         let s0 = self.lamports(&self.user_pk())
             + self.lamports(&self.user_wsol_ata())
             + self.lamports(&self.user_usdc_ata());
@@ -316,6 +430,10 @@ impl World {
             perp_price_limit_ticks,
             spot_mint: wsol_mint().to_bytes(),
             quote_mint: usdc_mint().to_bytes(),
+            // combined-cost condition: the state may not be better than reviewed, and the equity after
+            // the unwind may not fall by more than `max_cost_atoms` below it
+            equity_before_max_atoms: eq.total,
+            equity_after_min_atoms: eq.total - max_cost_atoms,
         }
     }
 
@@ -335,6 +453,43 @@ impl World {
     }
     pub fn post_ix(&self) -> Instruction {
         Instruction { program_id: guard_id(), accounts: self.guard_metas(), data: vec![IX_POST] }
+    }
+}
+
+/// The accounting reading: wallet USDC, Phoenix collateral, signed quote basis, unsettled funding.
+/// All values are USDC atoms (one Phoenix quote lot == one atom of the 6-decimal quote token).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Equity {
+    pub wallet: u64,
+    pub collateral: i64,
+    pub basis: i64,
+    pub funding: i64,
+    pub base_lots: i64,
+    /// `wallet + collateral + basis + funding`
+    pub total: i64,
+}
+
+/// Make the sandbox's Ember wrap the REAL, canonical USDC mint (`EPjFWd...`) instead of the
+/// fixture's throw-away lookalike, so that wallet USDC (the Jupiter route's output mint) and Phoenix
+/// collateral share one authentic denomination through Ember's 1:1 wrap.
+///
+/// The fixture initialises Ember with a locally generated 6-decimal mint. Only three accounts
+/// reference it: the mint itself, Ember's state (offset 40) and Ember's vault token account
+/// (offset 0). We clone the mint to the canonical address and point those two fields at it; every
+/// instruction afterwards is the unmodified Ember/Phoenix binary operating on that state.
+fn canonicalise_usdc(ctx: &mut SdkLocalnetContext) {
+    let fake = ctx.fake_usdc_mint();
+    let canonical = usdc_mint();
+    let mint = ctx.svm.get_account(&fake).expect("fixture usdc mint");
+    ctx.svm.set_account(canonical, mint).expect("canonical mint");
+    for (addr, off, what) in [
+        (get_ember_state_address().expect("ember state"), 40usize, "ember state usdc mint"),
+        (get_ember_vault_address().expect("ember vault"), 0usize, "ember vault mint"),
+    ] {
+        let mut acc = ctx.svm.get_account(&addr).unwrap_or_else(|| panic!("{what}: account missing"));
+        assert_eq!(&acc.data[off..off + 32], fake.as_ref(), "{what}: unexpected layout");
+        acc.data[off..off + 32].copy_from_slice(canonical.as_ref());
+        ctx.svm.set_account(addr, acc).expect("patch ember");
     }
 }
 
