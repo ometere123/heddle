@@ -673,9 +673,9 @@ struct Snapshot {
 }
 
 /// Is the trader inside the smallest model we can prove (docs/ACCOUNTING.md §Eligibility)?
-/// Cross-margin parent trader (checked separately by PDA), exactly the supported position (or none
-/// once fully closed), no other markets' positions or orders, no spot collateral held inside
-/// Phoenix, not liquidatable, and no stale basis on a flat position.
+/// The trader account the order targets (owner- and authority-checked in `Ctx::load`) holds exactly
+/// the supported position (none once fully closed), no other market contributes margin or funding,
+/// no spot collateral is credited inside Phoenix, it is not liquidatable and no stale basis lingers.
 fn supported_account(m: &ViewMarginReturn, a: &ViewAssetReturn) -> bool {
     let flat = a.base_lots == 0;
     let eff = (m.collateral_quote_lots as i128)

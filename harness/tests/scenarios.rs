@@ -57,6 +57,50 @@ fn every_scenario_matches_its_expectation_in_every_lane() {
             failures.push(format!("{}: guard error expected {:?} got {:?}", spec.id, e.c_error, r.c_error));
         }
     }
+    // The guard measures A = W + C + Q + F on-chain (Hawkeye through CPI); the harness measures the
+    // same quantity off-chain with the Rise SDK. They must agree to the atom wherever both exist, and
+    // a committed unwind's measured cost must sit inside the bound the guard enforced.
+    let atoms = |s: &str| s.parse::<i128>().expect("decimal atoms");
+    let (mut cross_checked, mut committed_costs) = (0u32, 0u32);
+    for r in &ran {
+        for lane in r.scenario.results.iter().filter(|l| l.lane == "C") {
+            let before = atoms(&lane.economics.equity_before_atoms);
+            let after = atoms(&lane.economics.equity_after_atoms);
+            if let Some(pre) = &lane.pre_record {
+                cross_checked += 1;
+                if atoms(&pre.equity) != before {
+                    failures.push(format!("{}: guard Pre equity {} != host equity {}", r.scenario.id, pre.equity, before));
+                }
+            }
+            if let Some(rc) = &lane.receipt {
+                cross_checked += 1;
+                let d = &rc.decoded;
+                if atoms(&d.equity_after) != after {
+                    failures.push(format!("{}: guard receipt equity {} != host equity {}", r.scenario.id, d.equity_after, after));
+                }
+                // component-wise too: W is the wallet, C + Q + F the venue side
+                let venue = atoms(&d.collateral_after) + atoms(&d.quote_basis_after) + atoms(&d.funding_after);
+                let wallet = atoms(&d.quote_after);
+                if venue + wallet != atoms(&d.equity_after) {
+                    failures.push(format!("{}: receipt components do not sum to its equity", r.scenario.id));
+                }
+                let bound = atoms(&d.equity_before_max) - atoms(&d.equity_after_min);
+                let cost = before - after;
+                committed_costs += 1;
+                if cost > bound {
+                    failures.push(format!("{}: committed cost {cost} exceeds the enforced bound {bound}", r.scenario.id));
+                }
+                if let Some(c) = &lane.economics.cost_atoms {
+                    if atoms(c) != cost {
+                        failures.push(format!("{}: reported cost {c} != equity delta {cost}", r.scenario.id));
+                    }
+                }
+            }
+        }
+    }
+    println!("guard-vs-host equity cross-checks: {cross_checked}; committed costs inside the enforced bound: {committed_costs}");
+    assert!(cross_checked >= 20 && committed_costs >= 8, "cross-check must actually run ({cross_checked}/{committed_costs})");
+
     let summary = summarize(&ran.iter().map(|r| r.scenario.clone()).collect::<Vec<_>>(), 0);
     for l in &summary.per_lane {
         println!("{:?}", l);
