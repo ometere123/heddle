@@ -2,5 +2,10 @@
 # Heddle pre-commit: enforce identity (incl. env overrides) and block secrets.
 set -euo pipefail
 root="$(git rev-parse --show-toplevel)"
+branch="$(git rev-parse --abbrev-ref HEAD)"
+if [[ "$branch" != "main" ]]; then
+  echo "heddle-policy: commits must be made directly on 'main' (current: '$branch'). No branches." >&2
+  exit 1
+fi
 "$root/scripts/verify-identity.sh" --effective
 "$root/scripts/secret-scan.sh" --staged

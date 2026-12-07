@@ -33,7 +33,10 @@ No fake traction, no fake signatures, no claiming an audit that did not happen.
 - `.claude/settings.json` sets `attribution.commit = ""` and `attribution.pr = ""`.
 - NEVER rewrite published history without the user's explicit authorization. Commit messages: clean, professional, describe the engineering change.
 - Preserve third-party licenses and required hackathon disclosures.
-- Develop on branch `claude/pensive-clarke-wi4n8w`; push checkpoints often (`git push -u origin claude/pensive-clarke-wi4n8w`). No PR unless asked.
+- **Single branch: `main`.** Commit directly on `main` and push with `git push origin main`. Never create other branches or worktrees,
+  and never name any branch `claude*` (explicit user instruction, 2026-12-07). Hooks enforce this. No PR unless asked.
+  (Leftover remote branch `claude/pensive-clarke-wi4n8w` was created by mistake before this instruction; the proxy forbids deleting it / changing
+  the default branch, so the user must do it in GitHub Settings → Branches. Never push to it again.)
 
 ## 3. Zero-budget & safety rules
 - No paid services, no real SOL/USDC, no mainnet transactions. **All mainnet access is read-only.** `MAINNET_EXECUTION_ENABLED` defaults false.

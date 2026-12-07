@@ -5,6 +5,11 @@ root="$(git rev-parse --show-toplevel)"
 zero="0000000000000000000000000000000000000000"
 while read -r local_ref local_sha remote_ref remote_sha; do
   [[ "$local_sha" == "$zero" ]] && continue            # branch deletion
+  # Project rule: everything lives on `main`. No feature branches, nothing named claude*.
+  if [[ "$remote_ref" != "refs/heads/main" ]]; then
+    echo "heddle-policy: refusing to push '$remote_ref'. Only refs/heads/main is allowed (no other branches, none named claude)." >&2
+    exit 1
+  fi
   if [[ "$remote_sha" == "$zero" ]]; then
     range="$local_sha --not --remotes"                  # new branch: all not-yet-remote commits
   else

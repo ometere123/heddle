@@ -71,5 +71,8 @@ See task list in session; mirrored here after each milestone.
 | 20 | Final quality review cycle | FAIL | not started |
 
 ## External blockers
+- **Cosmetic, non-blocking (user action, 3 taps):** remote still has branch `claude/pensive-clarke-wi4n8w`, which is GitHub's *default* branch because my
+  first push landed in an empty repo. The proxy refuses `PATCH default_branch` and ref deletion ("settings writes not permitted"). User: GitHub → repo →
+  Settings → Branches → change default to `main`, then delete the `claude/...` branch. All real work is on `main`.
 - Helius/OrbitFlare keys not present (non-blocking; public RPC fallback works).
 - Devnet funding: public airdrop endpoint untested; faucet.solana.com is blocked and needs GitHub login. Will test `requestAirdrop` on devnet, then report minimal manual step if needed.
