@@ -1,0 +1,15 @@
+{
+  "name": "heddle-smoke",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Throwaway Vercel smoke test: can native litesvm run real SBF programs inside a Hobby-plan Node function? Not part of the product.",
+  "license": "MIT",
+  "engines": {
+    "node": "22.x"
+  },
+  "packageManager": "pnpm@10.28.0",
+  "dependencies": {
+    "@solana/kit": "8.6.0",
+    "litesvm": "1.6.3"
+  }
+}

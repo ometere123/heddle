@@ -32,3 +32,6 @@ playwright-report/
 fixtures/.cache/
 *.so
 !fixtures/**/*.so.sha256
+
+# generated local dev fixtures (flagged dev_fixture:true; never committed, never deployed)
+web/dev-fixtures/

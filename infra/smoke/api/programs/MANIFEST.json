@@ -1,0 +1,100 @@
+{
+  "generated_by": "infra/smoke/scripts/fetch-programs.mjs",
+  "mode": "local-dir",
+  "rpc_host": null,
+  "generated_at": "2026-12-07T22:04:33.136Z",
+  "entries": [
+    {
+      "name": "phoenix_eternal",
+      "program_id": "EtrnLzgbS7nMMy5fbD42kXiUzGg8XQzJ972Xtk1cjWih",
+      "programdata_address": "B5ayDaz9HegiNZqYeBtcFqfZBVSGwjB2CJgHshoSfMQg",
+      "file": "phoenix_eternal.so",
+      "bytes": 3624048,
+      "sha256": "de072ffb995179fc20629f9eed1537ae43e02521edc0cba3d4c724d2409f4698",
+      "locked_bytes": 3624048,
+      "locked_sha256": "de072ffb995179fc20629f9eed1537ae43e02521edc0cba3d4c724d2409f4698",
+      "matches_lock": true,
+      "locked_slot": 476706611,
+      "fetched_slot": null
+    },
+    {
+      "name": "phoenix_ember",
+      "program_id": "EMBERpYNE6ehWmXymZZS2skiFmCa9V5dp14e1iduM5qy",
+      "programdata_address": "FMQDVS8VXVWiDDpLce8XBC7UyUqye4x6nFABARvoKkjS",
+      "file": "phoenix_ember.so",
+      "bytes": 91480,
+      "sha256": "cbf33bb02b0f6b30dcc8083e80ee7e3e9565647236b084074fc754aa6753ded0",
+      "locked_bytes": 91480,
+      "locked_sha256": "cbf33bb02b0f6b30dcc8083e80ee7e3e9565647236b084074fc754aa6753ded0",
+      "matches_lock": true,
+      "locked_slot": 395020704,
+      "fetched_slot": null
+    },
+    {
+      "name": "phoenix_hawkeye",
+      "program_id": "RiSeVw3ZjNfsaXPRb4mgaqYaEEt41pNNJoDvVh7pgQj",
+      "programdata_address": "Gv1WgG864CQqF5vedJVbpnhpRpRbTW1A7SyARzSw9B4Y",
+      "file": "phoenix_hawkeye.so",
+      "bytes": 798520,
+      "sha256": "20ce7b3580d8ead7000778c7f1622c9d1e4df0525e68b39bb34ff6822795dd84",
+      "locked_bytes": 798520,
+      "locked_sha256": "20ce7b3580d8ead7000778c7f1622c9d1e4df0525e68b39bb34ff6822795dd84",
+      "matches_lock": true,
+      "locked_slot": 466314629,
+      "fetched_slot": null
+    },
+    {
+      "name": "phoenix_flight",
+      "program_id": "F1ightu9cujFYo34k9CabifLrJT8qzfDVM2Q7BqhJn2W",
+      "programdata_address": "Do1Vzg6jQ8fGBA32n9NZ4XEjPz4F9H5TLyZUJZyhPk9Y",
+      "file": "phoenix_flight.so",
+      "bytes": 270792,
+      "sha256": "4346e812ddcd996c2d924a462099f73e27a61e0416ee181343b4621c47f27b08",
+      "locked_bytes": 270792,
+      "locked_sha256": "4346e812ddcd996c2d924a462099f73e27a61e0416ee181343b4621c47f27b08",
+      "matches_lock": true,
+      "locked_slot": 476744910,
+      "fetched_slot": null
+    },
+    {
+      "name": "phoenix_flicker",
+      "program_id": "FLickryJ5sBSyBRj7sSzMnsP93jvPxEqNKjvG49q9CEU",
+      "programdata_address": "EEQUmgjpA756qT8yThPRTABSAcThnPhgXhqMKitkpT5V",
+      "file": "phoenix_flicker.so",
+      "bytes": 564240,
+      "sha256": "54dd251a33a678519163264249160ab6f3d7d0ef1b93ec576483aa364e4c4208",
+      "locked_bytes": 564240,
+      "locked_sha256": "54dd251a33a678519163264249160ab6f3d7d0ef1b93ec576483aa364e4c4208",
+      "matches_lock": true,
+      "locked_slot": 471966393,
+      "fetched_slot": null
+    },
+    {
+      "name": "jupiter_v6",
+      "program_id": "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4",
+      "programdata_address": "4Ec7ZxZS6Sbdg5UGSLHbAnM7GQHp2eFd4KYWRexAipQT",
+      "file": "jupiter_v6.so",
+      "bytes": 2892224,
+      "sha256": "8dc677fecd01ec65c5e4c85c42851a92e262dd83eab9df4705a93411a46310e9",
+      "locked_bytes": 2892224,
+      "locked_sha256": "8dc677fecd01ec65c5e4c85c42851a92e262dd83eab9df4705a93411a46310e9",
+      "matches_lock": true,
+      "locked_slot": 475802870,
+      "fetched_slot": null
+    },
+    {
+      "name": "orca_whirlpool",
+      "program_id": "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc",
+      "programdata_address": "CtXfPzz36dH5Ws4UYKZvrQ1Xqzn42ecDW6y8NKuiN8nD",
+      "file": "orca_whirlpool.so",
+      "bytes": 10485715,
+      "sha256": "c422b22f3eefe86dd55878a4f505b9c68c26e241dc96af1573ca032b24b8ee3f",
+      "locked_bytes": 10485715,
+      "locked_sha256": "c422b22f3eefe86dd55878a4f505b9c68c26e241dc96af1573ca032b24b8ee3f",
+      "matches_lock": true,
+      "locked_slot": 457152296,
+      "fetched_slot": null
+    }
+  ],
+  "failures": []
+}
