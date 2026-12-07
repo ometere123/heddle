@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Heddle commit-msg: reject AI co-author trailers and automated attribution.
+set -euo pipefail
+root="$(git rev-parse --show-toplevel)"
+"$root/scripts/verify-identity.sh" --message "$1"

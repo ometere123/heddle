@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Heddle pre-push: block pushes containing noncompliant commits. Never rewrites history.
+set -euo pipefail
+root="$(git rev-parse --show-toplevel)"
+zero="0000000000000000000000000000000000000000"
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [[ "$local_sha" == "$zero" ]] && continue            # branch deletion
+  if [[ "$remote_sha" == "$zero" ]]; then
+    range="$local_sha --not --remotes"                  # new branch: all not-yet-remote commits
+  else
+    range="$remote_sha..$local_sha"
+  fi
+  # shellcheck disable=SC2086
+  "$root/scripts/verify-identity.sh" --range "$range"
+done
+"$root/scripts/secret-scan.sh" --tree

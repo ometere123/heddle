@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Heddle pre-commit: enforce identity (incl. env overrides) and block secrets.
+set -euo pipefail
+root="$(git rev-parse --show-toplevel)"
+"$root/scripts/verify-identity.sh" --effective
+"$root/scripts/secret-scan.sh" --staged

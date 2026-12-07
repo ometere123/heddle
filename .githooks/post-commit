@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Heddle post-commit: print and verify the metadata of the commit that was just made.
+root="$(git rev-parse --show-toplevel)"
+echo "---- heddle-policy: inspecting new commit ----"
+git log -1 --format='fuller' --no-patch
+if "$root/scripts/verify-identity.sh" --commit HEAD; then
+  echo "---- heddle-policy: commit metadata OK ----"
+else
+  echo "---- heddle-policy: NONCOMPLIANT COMMIT. It will be blocked at push. Fix with a local amend (unpublished only). ----" >&2
+fi
+exit 0

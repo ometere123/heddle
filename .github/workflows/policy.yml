@@ -1,0 +1,19 @@
+name: policy
+on:
+  push:
+  pull_request:
+
+jobs:
+  identity-and-secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify every commit author/committer and message attribution
+        run: |
+          set -euo pipefail
+          chmod +x scripts/*.sh
+          scripts/verify-identity.sh --range "HEAD"
+      - name: Secret scan (tracked files)
+        run: scripts/secret-scan.sh --tree
