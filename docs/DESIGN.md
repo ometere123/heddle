@@ -111,3 +111,37 @@ Globe works because **concept, interaction, brand and tech are one thing**: the 
 instantly legible, and the evidence is in the experience. We take the *method*, not the look: a single memorable object (the heddle bar),
 an interaction that enacts the guarantee (hold-to-weave, cut-the-heddle), and proof that is part of the product (swatches you can re-hash).
 No globe, no copied layout, colours, copy, code or branding.
+
+## 10. M11 — the ONE journey (owner decision 2026-12-07; where it conflicts with §5 `/unwind`, this section wins)
+
+The ordinary user flow is a single action: **"Reduce the matched portion of this position, deliver the approved USDC proceeds, preserve the
+remaining SOL exposure I authorized, and respect my combined execution-cost limit."** Three complementary conditions, enforced on-chain by the guard:
+**(1)** exact authorised individual position changes + remaining exposure, **(2)** minimum actual USDC received in the designated wallet account,
+**(3)** maximum combined unwind cost (paired spread + trading fees, measured as the fall in USDC-denominated account equity — see `docs/ACCOUNTING.md`).
+(1) establishes correctness, (3) acceptable economics; neither substitutes for the other. If (3) is not enforced in a given build the UI says
+**"Not enforced"** with the reason — it never shows a frontend estimate as an enforced condition.
+
+Five steps. On mobile: a vertical stepper, one screen/sheet per step, the sticky bottom bar holds the primary action (thumb zone).
+1. **Confirm the linked strategy.** Two strands: the user's spot SOL and their Phoenix SOL-PERP short. The user *confirms the pairing*
+   ("these are one strategy"). Copy states plainly: Heddle reduces only the matched component you confirm; it never assumes every holding and short
+   belong together and never resizes your whole portfolio. Unsupported configurations (long perp, other positions or resting orders, isolated child
+   account, spot collateral inside Phoenix) show "Not supported yet" + the specific reason; no action is offered.
+2. **Choose the exact matched quantity** to reduce — only sizes present in `evidence.setup.options` (¼ · ½ · all matched), shown as SOL and Phoenix lots
+   (0.01 SOL). Never a free-form number that cannot be represented.
+3. **Review** — one card, *before → after*: spot SOL · perp SOL · **net SOL (unchanged)** · **Minimum USDC you will receive** · **Maximum combined
+   unwind cost** (USDC and bps of the unwound notional) · venue collateral after · network fee (SOL; **excluded** from the USDC cost bound).
+   Every number carries one of four tags: `ENFORCED ON-CHAIN` (the three limits and the final positions) · `ESTIMATE` (Jupiter quote, Phoenix price,
+   expected cost) · `ACTUAL` (from the execution record) · `NOT ENFORCED`.
+4. **Authorise** — hold-to-weave (keyboard: Arm → Confirm). Sandbox: replays the real recorded execution (`RECORDED`) or runs the real programs
+   (`ACTUAL EXECUTION · LiteSVM`). Wallet signing only for sandbox/devnet; mainnet signing is hard-disabled.
+5. **Receipt** — the same fields as step 3, with the actual result beside each limit ("Minimum USDC 580.00 → received 583.12 ✓", "Maximum cost 1.20 →
+   actual 0.84 ✓", final positions, remaining venue collateral vs spendable USDC received vs network fee), the guard's receipt hash, the swatch,
+   **Check my work** (recompute in the browser). A permanent "What Heddle does not remove" block: funding, basis, liquidation, market, oracle and smart-contract risk.
+
+**Judge-only adversarial controls** (sabotage tray, attack scenarios, lane comparison) live on `/proof` and a clearly separated *Judge mode*; the ordinary
+flow never injects faults and never shows lanes A/B. The comparison lanes are exactly three: **A** separate transactions · **B** the strongest native
+alternative (bounded exact-quantity spot swap + reduce-only Phoenix order with a full-fill minimum, one transaction, sensible price limit) ·
+**C** Heddle. A tie with B is an honest result and is displayed as a tie.
+
+Numbers shown: USDC with 2 decimals (atoms available on tap), SOL with 4 decimals (lots 2). Bps with 1 decimal. Costs shown as *cost* (positive = paid).
+No AI/LLM anywhere in the product: deterministic code only; no chat, no "AI" recommendations.

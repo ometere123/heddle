@@ -65,3 +65,18 @@ Keep a PASS / FAIL / BLOCKED completion matrix (in PROGRESS.md) with evidence. N
 Strict TypeScript; validate external inputs; pinned deps + committed lockfiles; no TODO/placeholder/fake-success paths for claimed features
 (disable a feature explicitly instead). Integer math for all authoritative financial values. Mobile-first UI verified with real screenshots
 (Playwright is preinstalled: `require('playwright')`, chromium at /opt/pw-browsers/chromium). Never blind-retry a financial tx that may have landed.
+
+## 7. Product rules (owner decisions, 2026-12-07)
+- **First complete action (M11):** "Reduce the matched portion of this position, deliver the approved USDC proceeds, preserve the remaining SOL
+  exposure I authorized, and respect my combined execution-cost limit." Three complementary conditions: (1) exact authorized individual position
+  changes + remaining exposure, (2) minimum actual USDC received in the designated wallet account, (3) a precisely defined maximum combined unwind
+  cost (paired spread + fees actually in the accounting). (1) gives correctness, (3) gives acceptable economics; neither substitutes for the other.
+- Heddle unwinds a **matched component** the user confirmed; it never assumes every spot holding and short belong to one strategy and never resizes a whole portfolio.
+- The combined-cost bound is only ever shown as *enforced* if the on-chain guard enforces it from authoritative state (see `docs/ACCOUNTING.md`);
+  otherwise it is labelled **unavailable** with the precise blocker. A frontend estimate is never presented as an enforced condition.
+- Do not activate the reserved `max_basis_bps` without exact semantics + params-version handling. Do not add USDC-like balances of different mints.
+- **No AI/LLM dependency at runtime.** No chatbots, autonomous AI traders, AI-generated investment recommendations or model-provider integrations.
+  All calculation, transaction construction and verification is deterministic code. (AI-assisted *development* is not AI-powered *product functionality*.)
+- Scope discipline: no autonomous trading/delegated signing, adaptive in-transaction sizing, new venues/assets, universal portfolio optimizer or broad analytics dashboard
+  before the complete workflow above is finished, tested and deployed. No new liquidity pools/tokens/paid infrastructure/real-money execution.
+- Judge-only adversarial controls (sabotage tray, attacks) live on the proof surface, separate from the ordinary user flow.
