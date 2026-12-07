@@ -1,0 +1,244 @@
+{
+  "equity_formula": "A = wallet_usdc + collateral_quote_lots + virtual_quote_lots + unsettled_funding_quote_lots (USDC atoms); cost = A_before - A_after",
+  "errors": [
+    {
+      "code": 6000,
+      "name": "BadInstruction"
+    },
+    {
+      "code": 6001,
+      "name": "BadParams"
+    },
+    {
+      "code": 6002,
+      "name": "NotTopLevel"
+    },
+    {
+      "code": 6003,
+      "name": "MissingPost"
+    },
+    {
+      "code": 6004,
+      "name": "PostNotLast"
+    },
+    {
+      "code": 6005,
+      "name": "PreMismatch"
+    },
+    {
+      "code": 6006,
+      "name": "DisallowedInstruction"
+    },
+    {
+      "code": 6007,
+      "name": "WrongAccount"
+    },
+    {
+      "code": 6008,
+      "name": "MissingSigner"
+    },
+    {
+      "code": 6009,
+      "name": "AuthorizationExpired"
+    },
+    {
+      "code": 6010,
+      "name": "StaleSpotState"
+    },
+    {
+      "code": 6011,
+      "name": "StalePerpState"
+    },
+    {
+      "code": 6012,
+      "name": "StaleQuoteState"
+    },
+    {
+      "code": 6013,
+      "name": "LotSizeMismatch"
+    },
+    {
+      "code": 6014,
+      "name": "DirectionViolation"
+    },
+    {
+      "code": 6015,
+      "name": "SpotDeltaMismatch"
+    },
+    {
+      "code": 6016,
+      "name": "PerpDeltaMismatch"
+    },
+    {
+      "code": 6017,
+      "name": "ExposureInvariantViolated"
+    },
+    {
+      "code": 6018,
+      "name": "ProceedsBelowMinimum"
+    },
+    {
+      "code": 6019,
+      "name": "HawkeyeFailure"
+    },
+    {
+      "code": 6020,
+      "name": "AssetNotFound"
+    },
+    {
+      "code": 6021,
+      "name": "Overflow"
+    },
+    {
+      "code": 6022,
+      "name": "DuplicateGuard"
+    },
+    {
+      "code": 6023,
+      "name": "MissingPhoenixOrder"
+    },
+    {
+      "code": 6024,
+      "name": "OrderMismatch"
+    },
+    {
+      "code": 6025,
+      "name": "PriceBoundViolated"
+    },
+    {
+      "code": 6026,
+      "name": "SpotLegMismatch"
+    },
+    {
+      "code": 6027,
+      "name": "CostBoundViolated"
+    },
+    {
+      "code": 6028,
+      "name": "EquityAboveCeiling"
+    },
+    {
+      "code": 6029,
+      "name": "UnsupportedAccount"
+    },
+    {
+      "code": 6030,
+      "name": "QuoteMappingMismatch"
+    }
+  ],
+  "guard_program_id": "3p6oKbkC3Ek9dstxLBxUMHZzNia34Dm7oo5Ty7ggYBdL",
+  "note": "Authoritative encodings produced by the Rust `heddle-ix` crate (the on-chain wire format). The TypeScript client must reproduce every `hex` byte for byte. Params vector 1 is the authorisation used by the 'ordinary-partial-close' lane C run; vector 2 is a synthetic extreme-value case.",
+  "params": [
+    {
+      "fields": {
+        "asset_id": 0,
+        "atb_count": 1,
+        "equity_after_min_atoms": "10445468428",
+        "equity_before_max_atoms": "10446073819",
+        "expected_perp_before": "-750",
+        "expected_quote_before": "0",
+        "expected_spot_before": "9999995000",
+        "gti_count": 1,
+        "max_basis_bps": 0,
+        "nonce": "1",
+        "op": 1,
+        "perp_price_limit_ticks": "5972",
+        "perp_reduce_lots": "400",
+        "quote_min_out_atoms": "238058112",
+        "quote_mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "spot_decimals": 9,
+        "spot_mint": "So11111111111111111111111111111111111111112",
+        "spot_mode": 1,
+        "spot_sell_atoms": "4000000000",
+        "valid_until_slot": "150",
+        "version": 3
+      },
+      "hex": "0301010900000000010100000100000000000000960000000000000078d00b540200000012fdffffffffffff000000000000000000286bee000000009001000000000000807a300e000000005417000000000000069b8857feab8184fb687f634618c035dac439dc1aeb3b5598a0f00000000001c6fa7af3bedbad3a3d65f36aabc97431b1bbe4c2d2f6e0e47ca60203452f5d61db6fa26e020000000c33996e02000000",
+      "instruction_data_hex": "000301010900000000010100000100000000000000960000000000000078d00b540200000012fdffffffffffff000000000000000000286bee000000009001000000000000807a300e000000005417000000000000069b8857feab8184fb687f634618c035dac439dc1aeb3b5598a0f00000000001c6fa7af3bedbad3a3d65f36aabc97431b1bbe4c2d2f6e0e47ca60203452f5d61db6fa26e020000000c33996e02000000",
+      "name": "ordinary-partial-close (real run)"
+    },
+    {
+      "fields": {
+        "asset_id": 0,
+        "atb_count": 1,
+        "equity_after_min_atoms": "-9223372036854775808",
+        "equity_before_max_atoms": "9223372036854775807",
+        "expected_perp_before": "-9223372036854775808",
+        "expected_quote_before": "0",
+        "expected_spot_before": "18446744073709551615",
+        "gti_count": 1,
+        "max_basis_bps": 0,
+        "nonce": "18446744073709551615",
+        "op": 1,
+        "perp_price_limit_ticks": "5972",
+        "perp_reduce_lots": "400",
+        "quote_min_out_atoms": "238058112",
+        "quote_mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "spot_decimals": 9,
+        "spot_mint": "So11111111111111111111111111111111111111112",
+        "spot_mode": 1,
+        "spot_sell_atoms": "18446744073709551615",
+        "valid_until_slot": "18446744073709551615",
+        "version": 3
+      },
+      "hex": "030101090000000001010000ffffffffffffffffffffffffffffffffffffffffffffffff00000000000000800000000000000000ffffffffffffffff9001000000000000807a300e000000005417000000000000069b8857feab8184fb687f634618c035dac439dc1aeb3b5598a0f00000000001c6fa7af3bedbad3a3d65f36aabc97431b1bbe4c2d2f6e0e47ca60203452f5d61ffffffffffffff7f0000000000000080",
+      "instruction_data_hex": "00030101090000000001010000ffffffffffffffffffffffffffffffffffffffffffffffff00000000000000800000000000000000ffffffffffffffff9001000000000000807a300e000000005417000000000000069b8857feab8184fb687f634618c035dac439dc1aeb3b5598a0f00000000001c6fa7af3bedbad3a3d65f36aabc97431b1bbe4c2d2f6e0e47ca60203452f5d61ffffffffffffff7f0000000000000080",
+      "name": "extreme values (synthetic)"
+    }
+  ],
+  "params_len": 164,
+  "params_version": 3,
+  "pre_record_len": 96,
+  "pre_records": [
+    {
+      "name": "ordinary-partial-close (real run)",
+      "record": {
+        "collateral": "9999843819",
+        "equity": "10446073819",
+        "equity_before_max": "10446073819",
+        "funding": "0",
+        "hex": "4844444c5052453101010000000000000100000000000000640000000000000078d00b540200000012fdffffffffffff0000000000000000eb81095402000000f0ed981a000000000000000000000000db6fa26e02000000db6fa26e02000000",
+        "perp_lots": "-750",
+        "quote_basis": "446230000",
+        "spot": "9999995000",
+        "wallet_quote": "0"
+      }
+    }
+  ],
+  "receipt_len": 192,
+  "receipts": [
+    {
+      "name": "ordinary-partial-close (real run)",
+      "record": {
+        "decoded": {
+          "asset_id": 0,
+          "atoms_per_lot": "10000000",
+          "collateral_after": "9999169649",
+          "equity_after": "10445718428",
+          "equity_after_min": "10445468428",
+          "equity_before_max": "10446073819",
+          "exposure_after": "2499995000",
+          "exposure_before": "2499995000",
+          "funding_after": "0",
+          "nonce": "1",
+          "perp_after_lots": "-350",
+          "perp_before_lots": "-750",
+          "perp_reduced_lots": "400",
+          "quote_after": "238308112",
+          "quote_basis_after": "208240667",
+          "quote_before": "0",
+          "quote_min_out": "238058112",
+          "slot": "100",
+          "spot_after": "5999995000",
+          "spot_before": "9999995000",
+          "spot_sold_atoms": "4000000000",
+          "status": 1,
+          "version": 2
+        },
+        "hex": "4844444c5243505402010100000000000100000000000000640000000000000078d00b540200000078a8a0650100000012fdffffffffffffa2feffffffffffff0000000000000000104b340e0000000000286bee000000009001000000000000809698000000000078e5029500000000000000000000000078e502950000000000000000000000009c039d6e020000007138ff53020000001b80690c000000000000000000000000db6fa26e020000000c33996e02000000807a300e00000000",
+        "sha256": "2b4e584ea6881a72efe4b09b9f4e107cbaee7af80662b00f145aea7fa13b6eff"
+      }
+    }
+  ],
+  "schema": "heddle.golden/1"
+}

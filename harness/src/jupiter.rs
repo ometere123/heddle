@@ -143,6 +143,56 @@ impl Route {
         ix
     }
 
+    /// A copy of the swap whose *native* minimum output is exactly `min_out` atoms (the route data
+    /// carries `quoted_out_amount` and `slippage_bps`; the program enforces
+    /// `out >= quoted_out_amount * (10_000 - slippage_bps) / 10_000`). `min_out = 0` removes it.
+    pub fn swap_with_min_out(&self, min_out: u64) -> Instruction {
+        let mut ix = self.swap.clone();
+        let o = self.in_amount_offset();
+        assert_eq!(
+            u64::from_le_bytes(ix.data[o + 8..o + 16].try_into().unwrap()),
+            self.out_quoted,
+            "route layout: quoted_out_amount follows in_amount"
+        );
+        ix.data[o + 8..o + 16].copy_from_slice(&min_out.to_le_bytes());
+        ix.data[o + 16..o + 18].copy_from_slice(&0u16.to_le_bytes());
+        ix
+    }
+
+    /// A copy of the swap with both its input amount and its native minimum output rewritten.
+    pub fn swap_with(&self, in_amount: u64, min_out: u64) -> Instruction {
+        let mut ix = self.swap_with_min_out(min_out);
+        let o = self.in_amount_offset();
+        ix.data[o..o + 8].copy_from_slice(&in_amount.to_le_bytes());
+        ix
+    }
+
+    /// The Orca Whirlpool state account the route trades against (SOL is token A, USDC token B).
+    pub fn pool_key(&self) -> Pubkey {
+        self.accounts
+            .iter()
+            .find(|(_, a, _)| a.owner == pk(WHIRLPOOL) && a.data.len() == WHIRLPOOL_ACCOUNT_LEN)
+            .map(|(k, _, _)| *k)
+            .expect("route has a whirlpool state account")
+    }
+
+    /// Sandbox stress: move the spot pool's price by `bps` (positive = SOL worth more USDC) *after*
+    /// the quote, as a market move would. Only `sqrt_price` and `tick_current_index` change; the
+    /// swap that follows is still the real Whirlpool program executing against that state.
+    pub fn shift_pool_price_bps(&self, w: &mut World, bps: i32) {
+        let key = self.pool_key();
+        let mut acc = w.ctx.svm.get_account(&key).expect("pool installed");
+        assert_eq!(&acc.data[101..133], crate::world::wsol_mint().as_ref(), "SOL must be token A");
+        let sqrt = u128::from_le_bytes(acc.data[65..81].try_into().unwrap());
+        let ratio = 1.0 + f64::from(bps) / 10_000.0;
+        let new_sqrt = ((sqrt as f64) * ratio.sqrt()) as u128;
+        let tick = i32::from_le_bytes(acc.data[81..85].try_into().unwrap());
+        let dtick = (ratio.ln() / 1.0001f64.ln()).round() as i32;
+        acc.data[65..81].copy_from_slice(&new_sqrt.to_le_bytes());
+        acc.data[81..85].copy_from_slice(&(tick + dtick).to_le_bytes());
+        w.ctx.svm.set_account(key, acc).expect("shift pool");
+    }
+
     /// A copy of the swap instruction with the destination (quote) token account replaced.
     pub fn swap_with_account(&self, index: usize, key: Pubkey) -> Instruction {
         let mut ix = self.swap.clone();

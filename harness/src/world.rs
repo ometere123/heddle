@@ -104,6 +104,8 @@ pub struct Sent {
     pub failing_ix: Option<u8>,
     pub guard_error: Option<GuardError>,
     pub tx_bytes: usize,
+    /// Fee the runtime charged for this transaction (charged whether it landed or reverted).
+    pub fee_lamports: u64,
 }
 
 impl Sent {
@@ -117,6 +119,7 @@ impl Sent {
             failing_ix: None,
             guard_error: None,
             tx_bytes,
+            fee_lamports: m.fee,
         }
     }
     pub fn from_err(f: &FailedTransactionMetadata, tx_bytes: usize) -> Self {
@@ -127,6 +130,13 @@ impl Sent {
             TransactionError::InstructionError(i, _) => (None, Some(*i)),
             _ => (None, None),
         };
+        // Only attribute the custom code to the guard when the *top-level* failing program is the guard
+        // (other programs' codes, e.g. Jupiter's 6001, overlap the guard's numbering).
+        let top_failed = f.meta.logs.iter().rev().find_map(|l| {
+            let (id, _) = l.strip_prefix("Program ")?.split_once(" failed: ")?;
+            Some(id.to_string())
+        });
+        let from_guard = top_failed.as_deref() == Some(ids::GUARD);
         Sent {
             ok: false,
             logs: f.meta.logs.clone(),
@@ -134,8 +144,9 @@ impl Sent {
             error: Some(format!("{:?}", f.err)),
             custom_code: code,
             failing_ix: ix,
-            guard_error: code.and_then(GuardError::from_code),
+            guard_error: code.filter(|_| from_guard).and_then(GuardError::from_code),
             tx_bytes,
+            fee_lamports: f.meta.fee,
         }
     }
 }
@@ -149,6 +160,17 @@ impl Sent {
             .filter_map(|l| l.strip_prefix("Program data: "))
             .filter_map(|b| base64::engine::general_purpose::STANDARD.decode(b.trim()).ok())
             .collect()
+    }
+    /// The matching-engine response of the Phoenix order in this transaction (what Phoenix itself
+    /// reports it filled), read from the `Program return:` log line of the Phoenix program.
+    pub fn phoenix_fill(&self) -> Option<phoenix_rise_ix::return_data::MatchingEngineCPIResponse> {
+        use base64::Engine;
+        let prefix = format!("Program return: {} ", ids::PHOENIX_ETERNAL);
+        self.logs.iter().rev().find_map(|l| {
+            let b = l.strip_prefix(&prefix)?;
+            let raw = base64::engine::general_purpose::STANDARD.decode(b.trim()).ok()?;
+            phoenix_rise_ix::return_data::decode_matching_engine_cpi_response(&raw).ok()
+        })
     }
     /// The guard's `Pre` record (measured before-state), if the transaction got that far.
     pub fn pre_record(&self) -> Option<heddle_ix::PreRecord> {
@@ -243,6 +265,25 @@ impl World {
             .svm
             .set_account(ata_key, Account { lamports, data: d, owner: token_program(), executable: false, rent_epoch: 0 })
             .expect("set wallet usdc");
+    }
+
+    /// Create/overwrite an initialised SPL token account `address` for `owner` holding `atoms`.
+    pub fn set_token_account(&mut self, address: Pubkey, owner: &Pubkey, mint: &Pubkey, atoms: u64) {
+        let mut d = vec![0u8; 165];
+        d[0..32].copy_from_slice(mint.as_ref());
+        d[32..64].copy_from_slice(owner.as_ref());
+        d[64..72].copy_from_slice(&atoms.to_le_bytes());
+        d[108] = 1;
+        let lamports = self.ctx.svm.minimum_balance_for_rent_exemption(165);
+        self.ctx
+            .svm
+            .set_account(address, Account { lamports, data: d, owner: token_program(), executable: false, rent_epoch: 0 })
+            .expect("set token account");
+    }
+
+    /// Spot exposure under the guard's native-SOL model: lamports of {wallet, wSOL ATA, USDC ATA}.
+    pub fn spot_lamports(&self) -> u64 {
+        self.lamports(&self.user_pk()) + self.lamports(&self.user_wsol_ata()) + self.lamports(&self.user_usdc_ata())
     }
 
     /// Deposit `atoms` of wallet USDC into Phoenix collateral through the REAL Ember program and the

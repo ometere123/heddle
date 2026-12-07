@@ -26,6 +26,8 @@ id.json
 test-results/
 playwright-report/
 *.log
+# the per-lane program logs behind every verdict in evidence/evidence.json are part of the proof
+!evidence/logs/**/*.log
 .DS_Store
 
 # downloaded protocol binaries are fetched at test time, not committed
