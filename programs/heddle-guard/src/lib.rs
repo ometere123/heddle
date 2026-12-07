@@ -18,10 +18,11 @@
 //!          otherwise it fails and the whole transaction reverts. On success it emits a receipt
 //!          record built from the measured state, not from the intent.
 //!
-//! The program is stateless (no PDA, no rent). `Pre` and `Post` carry byte-identical params and
-//! account lists, bind to each other through the instructions sysvar, and each reads the live
-//! state itself: token/lamport balances directly, the signed perp position through Phoenix's
-//! Hawkeye view program (CPI return data), lot size from Phoenix's PerpAssetMap.
+//! The program is stateless (no PDA, no rent). The authorization is carried by `Pre` only; `Post`
+//! is a single byte and takes its parameters from the unique `Pre` through the instructions
+//! sysvar. Both have identical account lists, and each reads the live state itself:
+//! token/lamport balances directly, the signed perp position through Phoenix's Hawkeye view
+//! program (CPI return data), lot size from Phoenix's PerpAssetMap.
 //!
 //! All arithmetic is integer and checked. No floating point.
 #![allow(unexpected_cfgs)]
@@ -101,16 +102,47 @@ pub fn process_instruction(
     if tag != IX_PRE && tag != IX_POST {
         return Err(err(GuardError::BadInstruction));
     }
-    let params = Params::decode(body).ok_or(err(GuardError::BadParams))?;
+    if accounts.len() < A_DYNAMIC || accounts[A_IX_SYSVAR].key() != &IX_SYSVAR {
+        return Err(err(GuardError::WrongAccount));
+    }
+    let ixs = Instructions::try_from(&accounts[A_IX_SYSVAR]).map_err(|_| err(GuardError::WrongAccount))?;
+
+    // The authorization lives in Pre only. Post carries no parameters: it takes them from the
+    // (unique, sysvar-verified) Pre instruction, so the two halves cannot disagree.
+    let params = if tag == IX_PRE {
+        Params::decode(body).ok_or(err(GuardError::BadParams))?
+    } else {
+        if !body.is_empty() {
+            return Err(err(GuardError::BadInstruction));
+        }
+        find_pre_params(&ixs, program_id)?
+    };
     validate_params_shape(&params)?;
 
     let ctx = Ctx::load(accounts, &params)?;
-    verify_frame(program_id, &ctx, tag, body)?;
+    verify_frame(&ixs, program_id, &ctx, tag)?;
 
     match tag {
         IX_PRE => pre(&ctx, &params),
         _ => post(&ctx, &params),
     }
+}
+
+/// Locate the Pre instruction of this program in the transaction and decode its parameters.
+fn find_pre_params<T: core::ops::Deref<Target = [u8]>>(
+    ixs: &Instructions<T>,
+    program_id: &Pubkey,
+) -> Result<Params, ProgramError> {
+    for i in 0..ixs.num_instructions() as usize {
+        let ix = ixs.load_instruction_at(i).map_err(|_| err(GuardError::BadInstruction))?;
+        if ix.get_program_id() == program_id {
+            let d = ix.get_instruction_data();
+            if d.first() == Some(&IX_PRE) {
+                return Params::decode(&d[1..]).ok_or(err(GuardError::BadParams));
+            }
+        }
+    }
+    Err(err(GuardError::PreMismatch))
 }
 
 /// Static sanity on the authorization itself (no chain state needed).
@@ -140,9 +172,6 @@ struct Ctx<'a> {
 impl<'a> Ctx<'a> {
     fn authority(&self) -> &'a AccountInfo {
         &self.accounts[A_AUTHORITY]
-    }
-    fn ix_sysvar(&self) -> &'a AccountInfo {
-        &self.accounts[A_IX_SYSVAR]
     }
     fn spot(&self) -> &'a AccountInfo {
         &self.accounts[A_SPOT]
@@ -220,8 +249,12 @@ fn ix_has_account(ix: &IntrospectedInstruction, key: &Pubkey) -> bool {
     false
 }
 
-fn verify_frame(program_id: &Pubkey, ctx: &Ctx, tag: u8, body: &[u8]) -> ProgramResult {
-    let ixs = Instructions::try_from(ctx.ix_sysvar()).map_err(|_| err(GuardError::WrongAccount))?;
+fn verify_frame<T: core::ops::Deref<Target = [u8]>>(
+    ixs: &Instructions<T>,
+    program_id: &Pubkey,
+    ctx: &Ctx,
+    tag: u8,
+) -> ProgramResult {
     let n = ixs.num_instructions() as usize;
     let cur = ixs.load_current_index() as usize;
 
@@ -240,17 +273,14 @@ fn verify_frame(program_id: &Pubkey, ctx: &Ctx, tag: u8, body: &[u8]) -> Program
         }
         let d = ix.get_instruction_data();
         let slot = match d.first() {
-            Some(&IX_PRE) => &mut pre_idx,
-            Some(&IX_POST) => &mut post_idx,
+            Some(&IX_PRE) if d.len() == 1 + PARAMS_LEN => &mut pre_idx,
+            Some(&IX_POST) if d.len() == 1 => &mut post_idx,
             _ => return Err(err(GuardError::BadInstruction)),
         };
         if slot.replace(i).is_some() {
             return Err(err(GuardError::DuplicateGuard));
         }
-        // Byte-identical authorization in both halves, identical account lists.
-        if d.len() != 1 + PARAMS_LEN || &d[1..] != body {
-            return Err(err(GuardError::PreMismatch));
-        }
+        // Identical account lists in both halves (the authorization itself exists only in Pre).
         for j in 0..want_accounts {
             let a = ix.get_account_meta_at(j).map_err(|_| err(GuardError::PreMismatch))?;
             if a.key != *ctx.accounts[j].key() {

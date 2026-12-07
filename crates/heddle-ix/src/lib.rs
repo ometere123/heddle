@@ -26,9 +26,13 @@ pub const SPOT_TOKEN: u8 = 0;
 pub const SPOT_NATIVE_SOL: u8 = 1;
 
 pub const PARAMS_LEN: usize = 140;
+/// `Pre` instruction data: tag + params.
 pub const IX_DATA_LEN: usize = 1 + PARAMS_LEN;
+/// `Post` instruction data: the tag only. Its parameters are read from the unique `Pre`
+/// instruction through the instructions sysvar, so the two halves cannot disagree.
+pub const POST_DATA_LEN: usize = 1;
 
-/// The authorization a user signs. Identical bytes appear in `Pre` and `Post`.
+/// The authorization a user signs. It is carried by `Pre`; `Post` reads it from there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Params {
     pub version: u8,
@@ -322,6 +326,8 @@ impl Receipt {
 /// Well-known program ids (base58). Single source of truth for harness and TS client; the
 /// on-chain program embeds the same values as byte constants.
 pub mod ids {
+    /// Heddle guard program (devnet deployment address; also used for local LiteSVM runs).
+    pub const GUARD: &str = "3p6oKbkC3Ek9dstxLBxUMHZzNia34Dm7oo5Ty7ggYBdL";
     pub const PHOENIX_ETERNAL: &str = "EtrnLzgbS7nMMy5fbD42kXiUzGg8XQzJ972Xtk1cjWih";
     pub const HAWKEYE: &str = "RiSeVw3ZjNfsaXPRb4mgaqYaEEt41pNNJoDvVh7pgQj";
     pub const JUPITER_V6: &str = "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4";
