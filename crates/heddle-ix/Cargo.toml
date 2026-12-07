@@ -1,0 +1,10 @@
+[package]
+name = "heddle-ix"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Heddle guard instruction encoding shared by the on-chain program and test harness (no Solana deps)."
+publish = false
+
+[lib]
+path = "src/lib.rs"
