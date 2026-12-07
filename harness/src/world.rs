@@ -282,7 +282,13 @@ impl World {
     }
 
     /// The authorization for "sell `lots` of SOL spot and reduce the SOL-PERP short by `lots`".
-    pub fn unwind_params(&mut self, lots: u64, quote_min_out: u64, valid_for_slots: u64) -> Params {
+    pub fn unwind_params(
+        &mut self,
+        lots: u64,
+        quote_min_out: u64,
+        valid_for_slots: u64,
+        perp_price_limit_ticks: u64,
+    ) -> Params {
         let slot = self.ctx.svm.get_sysvar::<solana_clock::Clock>().slot;
         let perp = self.position_lots();
         let s0 = self.lamports(&self.user_pk())
@@ -307,6 +313,7 @@ impl World {
             spot_sell_atoms: lots * ATOMS_PER_LOT,
             perp_reduce_lots: lots,
             quote_min_out_atoms: quote_min_out,
+            perp_price_limit_ticks,
             spot_mint: wsol_mint().to_bytes(),
             quote_mint: usdc_mint().to_bytes(),
         }
@@ -329,6 +336,13 @@ impl World {
     pub fn post_ix(&self) -> Instruction {
         Instruction { program_id: guard_id(), accounts: self.guard_metas(), data: vec![IX_POST] }
     }
+}
+
+/// Limit price (Phoenix ticks) of a built `PlaceMarketOrder` instruction.
+/// Layout after the 8-byte discriminant: kind u8, side u8, Option<u64> price (tag + 8 bytes).
+pub fn order_price_ticks(ix: &Instruction) -> u64 {
+    assert_eq!(ix.data[10], 1, "order has no limit price");
+    u64::from_le_bytes(ix.data[11..19].try_into().unwrap())
 }
 
 /// Address-lookup-table program id.

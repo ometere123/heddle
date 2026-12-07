@@ -20,8 +20,8 @@ fn heddle_unwind_commits_with_real_jupiter_and_real_phoenix() {
     w.set_wallet_lamports(10_000_000_000); // 10 SOL spot
 
     let lots = route.in_amount / ATOMS_PER_LOT; // 400 lots = 4 SOL
-    let params = w.unwind_params(lots, route.out_threshold, 50);
     let order = w.reduce_only_buy(lots, 59.58 * 1.05, 1);
+    let params = w.unwind_params(lots, route.out_threshold, 50, order_price_ticks(&order));
 
     let mut ixs = vec![compute_budget_limit(1_000_000), w.pre_ix(&params)];
     ixs.extend(route.setup.clone());

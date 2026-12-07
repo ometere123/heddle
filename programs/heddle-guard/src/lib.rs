@@ -5,11 +5,13 @@
 //! turns the *user's authorization* (the signed [`Params`]) into an on-chain post-condition:
 //!
 //! ```text
-//!   [ComputeBudget*] , Pre , <allow-listed legs: Jupiter swap, Phoenix reduce-only order> , Post
+//!   [ComputeBudget*] , Pre , <exactly one Jupiter route + one Phoenix reduce-only IOC order
+//!                             + wrap/unwrap/ATA plumbing bound to the user's own accounts> , Post
 //! ```
 //!
 //! * `Pre`  asserts that the live state equals the state the user reviewed (stale-state guard),
-//!          and that the transaction has exactly this shape (see [`verify_frame`]).
+//!          that the transaction has exactly this shape and that the two legs are the authorised
+//!          ones (see [`verify_frame`], [`verify_phoenix_order`], [`verify_jupiter`]).
 //! * `Post` re-reads the live state and requires the *exact* authorized changes:
 //!            spot  : S_after = S_before - sell                    (individually)
 //!            perp  : P_after = P_before -/+ n, never through zero (individually)
@@ -79,6 +81,21 @@ const A_TRADER: usize = 8;
 const A_DYNAMIC: usize = 9; // gti_count x GlobalTraderIndex, then atb_count x ActiveTraderBuffer
 const MAX_DYNAMIC: usize = 16;
 
+// Phoenix `OrderPacketKind` (borsh) variant tags and flags used by `PlaceMarketOrder`.
+const ORDER_KIND_IOC: u8 = 2; // PostOnly = 0, Limit = 1, ImmediateOrCancel = 2
+const SIDE_BID: u8 = 0;
+const SIDE_ASK: u8 = 1;
+const ORDER_FLAG_REDUCE_ONLY: u8 = 128;
+const SELF_TRADE_ABORT: u8 = 0;
+// Phoenix `PlaceMarketOrder` account layout: [program, log_authority, global_config, trader(signer),
+// trader_account, perp_asset_map, GTI.., ATB.., orderbook, spline_collection]
+const ORD_PROGRAM: usize = 0;
+const ORD_GLOBAL_CONFIG: usize = 2;
+const ORD_TRADER: usize = 3;
+const ORD_TRADER_ACCOUNT: usize = 4;
+const ORD_ASSET_MAP: usize = 5;
+const ORD_DYNAMIC: usize = 6;
+
 // Phoenix trader account prefix (verified against rise-public state_views.rs):
 // discriminant u64 | sequence_number {u64,u64} | key Pubkey | authority Pubkey
 const TRADER_AUTHORITY_OFFSET: usize = 8 + 16 + 32;
@@ -120,11 +137,13 @@ pub fn process_instruction(
     validate_params_shape(&params)?;
 
     let ctx = Ctx::load(accounts, &params)?;
-    verify_frame(&ixs, program_id, &ctx, tag)?;
+    // Lot size and orderbook come from Phoenix's own market configuration, never from the client.
+    let market = market_info(&ctx, &params)?;
+    verify_frame(&ixs, program_id, &ctx, &params, &market, tag)?;
 
     match tag {
-        IX_PRE => pre(&ctx, &params),
-        _ => post(&ctx, &params),
+        IX_PRE => pre(&ctx, &params, &market),
+        _ => post(&ctx, &params, &market),
     }
 }
 
@@ -154,6 +173,7 @@ fn validate_params_shape(p: &Params) -> ProgramResult {
         && (p.gti_count as usize) + (p.atb_count as usize) <= MAX_DYNAMIC
         && p.spot_sell_atoms > 0
         && p.perp_reduce_lots > 0
+        && p.perp_price_limit_ticks > 0
         && (p.spot_mode != SPOT_NATIVE_SOL || p.spot_mint == WSOL);
     if ok {
         Ok(())
@@ -249,10 +269,26 @@ fn ix_has_account(ix: &IntrospectedInstruction, key: &Pubkey) -> bool {
     false
 }
 
+/// `true` when account `i` of `ix` is exactly `key`.
+fn account_is(ix: &IntrospectedInstruction, i: usize, key: &Pubkey) -> bool {
+    account_key(ix, i).as_ref() == Some(key)
+}
+
+/// What an allow-listed instruction is, for leg counting.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Leg {
+    /// Plumbing: compute budget, wrap/unwrap, ATA creation.
+    None,
+    SpotSwap,
+    PerpOrder,
+}
+
 fn verify_frame<T: core::ops::Deref<Target = [u8]>>(
     ixs: &Instructions<T>,
     program_id: &Pubkey,
     ctx: &Ctx,
+    p: &Params,
+    market: &Market,
     tag: u8,
 ) -> ProgramResult {
     let n = ixs.num_instructions() as usize;
@@ -307,51 +343,223 @@ fn verify_frame<T: core::ops::Deref<Target = [u8]>>(
             return Err(err(GuardError::DisallowedInstruction));
         }
     }
-    // Only allow-listed instructions between Pre and Post; at least one Phoenix order must target
-    // *this* trader account (binds the verified position to the order that is actually sent).
-    let mut phoenix_orders = 0usize;
+    // Only allow-listed instructions between Pre and Post, and the two legs must be exactly the
+    // authorised ones: one Jupiter route over the user's spot/quote accounts and one Phoenix
+    // reduce-only IOC market order for this trader on this market.
+    let (mut swaps, mut orders) = (0usize, 0usize);
     for i in pre + 1..post {
         let ix = ixs.load_instruction_at(i).map_err(|_| err(GuardError::BadInstruction))?;
-        if check_allowed(&ix, ctx)? {
-            phoenix_orders += 1;
+        match check_allowed(&ix, ctx, p, market)? {
+            Leg::None => {}
+            Leg::SpotSwap => swaps += 1,
+            Leg::PerpOrder => orders += 1,
         }
     }
-    if phoenix_orders == 0 {
+    if swaps != 1 {
+        return Err(err(GuardError::SpotLegMismatch));
+    }
+    if orders == 0 {
         return Err(err(GuardError::MissingPhoenixOrder));
+    }
+    if orders != 1 {
+        return Err(err(GuardError::OrderMismatch));
     }
     Ok(())
 }
 
-/// Returns `Ok(true)` for a Phoenix order instruction targeting the user's trader account.
-fn check_allowed(ix: &IntrospectedInstruction, ctx: &Ctx) -> Result<bool, ProgramError> {
+/// Classify one instruction between Pre and Post; anything not on the list is refused.
+fn check_allowed(
+    ix: &IntrospectedInstruction,
+    ctx: &Ctx,
+    p: &Params,
+    market: &Market,
+) -> Result<Leg, ProgramError> {
     let pid = ix.get_program_id();
     let d = ix.get_instruction_data();
     let denied = || Err(err(GuardError::DisallowedInstruction));
+    let user = ctx.authority().key();
 
-    if pid == &COMPUTE_BUDGET || pid == &JUPITER_V6 || pid == &HAWKEYE {
-        return Ok(false);
+    if pid == &COMPUTE_BUDGET {
+        return Ok(Leg::None);
+    }
+    if pid == &JUPITER_V6 {
+        verify_jupiter(ix, ctx)?;
+        return Ok(Leg::SpotSwap);
     }
     if pid == &SYSTEM {
-        // Wrapping only: Transfer (tag 2) funded by the user.
-        let is_user_transfer =
-            d.len() == 12 && d[0..4] == [2, 0, 0, 0] && account_key(ix, 0).as_ref() == Some(ctx.authority().key());
-        return if is_user_transfer { Ok(false) } else { denied() };
+        // Wrapping only: a Transfer funded by the user into the user's own wSOL account.
+        let ok = d.len() == 12
+            && d[0..4] == [2, 0, 0, 0]
+            && account_is(ix, 0, user)
+            && account_is(ix, 1, ctx.spot().key());
+        return if ok { Ok(Leg::None) } else { denied() };
     }
     if pid == &TOKEN {
-        // SyncNative (17) and CloseAccount (9) only. No Transfer/Approve/SetAuthority/Burn.
-        return if d.len() == 1 && (d[0] == 17 || d[0] == 9) { Ok(false) } else { denied() };
+        // SyncNative (17) of the user's wSOL account; CloseAccount (9) of the user's own spot or
+        // quote account with the lamports returning to the user. No Transfer/Approve/SetAuthority/Burn.
+        let ok = d.len() == 1
+            && match d[0] {
+                17 => account_is(ix, 0, ctx.spot().key()),
+                9 => {
+                    (account_is(ix, 0, ctx.spot().key()) || account_is(ix, 0, ctx.quote().key()))
+                        && account_is(ix, 1, user)
+                        && account_is(ix, 2, user)
+                }
+                _ => false,
+            };
+        return if ok { Ok(Leg::None) } else { denied() };
     }
     if pid == &ATA {
-        // Create (empty data or 0) / CreateIdempotent (1).
-        return if d.is_empty() || (d.len() == 1 && d[0] <= 1) { Ok(false) } else { denied() };
+        // Create (empty data or 0) / CreateIdempotent (1), funded by and owned by the user.
+        let shape = d.is_empty() || (d.len() == 1 && d[0] <= 1);
+        let ok = shape && account_is(ix, 0, user) && account_is(ix, 2, user);
+        return if ok { Ok(Leg::None) } else { denied() };
     }
     if pid == &PHOENIX {
-        let is_order = d.len() >= 8
-            && (d[0..8] == PhoenixInstruction::PlaceMarketOrder.discriminant()
-                || d[0..8] == PhoenixInstruction::PlaceLimitOrder.discriminant());
-        return if is_order && ix_has_account(ix, ctx.trader().key()) { Ok(true) } else { denied() };
+        verify_phoenix_order(ix, ctx, p, market)?;
+        return Ok(Leg::PerpOrder);
     }
     denied()
+}
+
+/// The spot leg: a Jupiter route that is signed by the user and runs over exactly the user's
+/// canonical spot and quote accounts. (Its *outcome* is verified by `Post`; this binds *which*
+/// accounts it may touch and refuses unrelated extra swaps.)
+fn verify_jupiter(ix: &IntrospectedInstruction, ctx: &Ctx) -> ProgramResult {
+    let mut user_signs = false;
+    let mut i = 0;
+    while let Ok(m) = ix.get_account_meta_at(i) {
+        if &m.key == ctx.authority().key() && m.is_signer() {
+            user_signs = true;
+        }
+        i += 1;
+    }
+    if user_signs && ix_has_account(ix, ctx.spot().key()) && ix_has_account(ix, ctx.quote().key()) {
+        Ok(())
+    } else {
+        Err(err(GuardError::SpotLegMismatch))
+    }
+}
+
+/// Minimal reader over borsh-encoded instruction data.
+struct Reader<'a> {
+    d: &'a [u8],
+    i: usize,
+}
+
+impl<'a> Reader<'a> {
+    fn new(d: &'a [u8]) -> Self {
+        Self { d, i: 0 }
+    }
+    fn u8(&mut self) -> Option<u8> {
+        let v = *self.d.get(self.i)?;
+        self.i += 1;
+        Some(v)
+    }
+    fn u64(&mut self) -> Option<u64> {
+        let s = self.d.get(self.i..self.i + 8)?;
+        self.i += 8;
+        let mut b = [0u8; 8];
+        b.copy_from_slice(s);
+        Some(u64::from_le_bytes(b))
+    }
+    /// borsh `Option<u64>`: tag byte 0 = None, 1 = Some.
+    fn opt_u64(&mut self) -> Option<Option<u64>> {
+        match self.u8()? {
+            0 => Some(None),
+            1 => Some(Some(self.u64()?)),
+            _ => None,
+        }
+    }
+    fn skip(&mut self, n: usize) -> Option<()> {
+        self.d.get(self.i..self.i + n)?;
+        self.i += n;
+        Some(())
+    }
+    fn at_end(&self) -> bool {
+        self.i == self.d.len()
+    }
+}
+
+/// The perp leg: exactly one Phoenix `PlaceMarketOrder`, parsed field by field.
+///
+/// * kind = immediate-or-cancel (nothing can rest on the book), reduce-only flag set,
+/// * side = the reducing side for the authorised position, size = exactly `perp_reduce_lots`,
+/// * a limit price must be present and within the authorised bound (an IOC never fills beyond it),
+/// * no quote-lot sizing, no cancelling of the user's other orders, self-trades abort,
+/// * accounts = this user, this trader account, this asset map, this market's orderbook + spline.
+fn verify_phoenix_order(
+    ix: &IntrospectedInstruction,
+    ctx: &Ctx,
+    p: &Params,
+    market: &Market,
+) -> ProgramResult {
+    let mismatch = || err(GuardError::OrderMismatch);
+    let d = ix.get_instruction_data();
+    if d.len() < 8 || d[0..8] != PhoenixInstruction::PlaceMarketOrder.discriminant() {
+        // Limit orders, deposits, withdrawals, cancels, ... have no place in an unwind.
+        return Err(err(GuardError::DisallowedInstruction));
+    }
+    let mut r = Reader::new(&d[8..]);
+    if r.u8().ok_or_else(mismatch)? != ORDER_KIND_IOC {
+        return Err(mismatch());
+    }
+    let side = r.u8().ok_or_else(mismatch)?;
+    let price = r.opt_u64().ok_or_else(mismatch)?.ok_or_else(mismatch)?;
+    let base_lots = r.u64().ok_or_else(mismatch)?;
+    if r.opt_u64().ok_or_else(mismatch)?.is_some() {
+        return Err(mismatch()); // quote-lot sizing is not authorised
+    }
+    r.u64().ok_or_else(mismatch)?; // min_base_lots_to_fill: any (the post-state check is authoritative)
+    r.u64().ok_or_else(mismatch)?; // min_quote_lots_to_fill
+    if r.u8().ok_or_else(mismatch)? != SELF_TRADE_ABORT {
+        return Err(mismatch());
+    }
+    r.opt_u64().ok_or_else(mismatch)?; // match_limit
+    r.skip(16).ok_or_else(mismatch)?; // client_order_id
+    r.opt_u64().ok_or_else(mismatch)?; // last_valid_slot
+    if r.u8().ok_or_else(mismatch)? != ORDER_FLAG_REDUCE_ONLY {
+        return Err(mismatch());
+    }
+    if r.u8().ok_or_else(mismatch)? != 0 {
+        return Err(mismatch()); // cancel_existing would alter the user's other open orders
+    }
+    if !r.at_end() {
+        return Err(mismatch());
+    }
+
+    // Direction and size: reduce toward zero by exactly the authorised lots.
+    let reducing_side = if p.expected_perp_before < 0 { SIDE_BID } else { SIDE_ASK };
+    if side != reducing_side || base_lots != p.perp_reduce_lots {
+        return Err(mismatch());
+    }
+    // Worst acceptable price (buying to close a short: at most the bound; selling to close a long: at least).
+    let within = if side == SIDE_BID {
+        price <= p.perp_price_limit_ticks
+    } else {
+        price >= p.perp_price_limit_ticks
+    };
+    if !within {
+        return Err(err(GuardError::PriceBoundViolated));
+    }
+
+    // Accounts: exact list, bound to the user's own trader and this market.
+    let dynamic = &ctx.accounts[A_DYNAMIC..];
+    let book = ORD_DYNAMIC + dynamic.len();
+    let ok = account_is(ix, ORD_PROGRAM, &PHOENIX)
+        && account_is(ix, ORD_GLOBAL_CONFIG, ctx.accounts[A_GLOBAL_CONFIG].key())
+        && account_is(ix, ORD_TRADER, ctx.authority().key())
+        && account_is(ix, ORD_TRADER_ACCOUNT, ctx.trader().key())
+        && account_is(ix, ORD_ASSET_MAP, ctx.accounts[A_ASSET_MAP].key())
+        && dynamic.iter().enumerate().all(|(i, a)| account_is(ix, ORD_DYNAMIC + i, a.key()))
+        && account_is(ix, book, &market.orderbook)
+        && account_is(ix, book + 1, &find_program_address(&[b"spline", market.orderbook.as_ref()], &PHOENIX).0)
+        && ix.get_account_meta_at(book + 2).is_err();
+    if ok {
+        Ok(())
+    } else {
+        Err(mismatch())
+    }
 }
 
 // ================================================================================================
@@ -431,28 +639,35 @@ fn perp_position_lots(ctx: &Ctx, p: &Params) -> Result<i64, ProgramError> {
     Ok(view.base_lots)
 }
 
-/// Spot atoms per Phoenix base lot, read from the on-chain market configuration:
-/// `10^(spot_decimals - base_lot_decimals)`. Never taken from the client.
-fn atoms_per_lot(ctx: &Ctx, p: &Params) -> Result<u64, ProgramError> {
+/// Facts about the authorised market, read from Phoenix's own `PerpAssetMap` (never from the client).
+struct Market {
+    /// Spot atoms per Phoenix base lot: `10^(spot_decimals - base_lot_decimals)`.
+    atoms_per_lot: u64,
+    /// The market's orderbook account (the account every legitimate order for this asset targets).
+    orderbook: Pubkey,
+}
+
+fn market_info(ctx: &Ctx, p: &Params) -> Result<Market, ProgramError> {
     let data = ctx.accounts[A_ASSET_MAP]
         .try_borrow_data()
         .map_err(|_| err(GuardError::WrongAccount))?;
     let map = PerpAssetMap::try_from_account_bytes(&data).map_err(|_| err(GuardError::WrongAccount))?;
-    let mut base_lot_decimals: Option<i8> = None;
+    let mut found: Option<(i8, Pubkey)> = None;
     for entry in map.iter() {
         let entry = entry.map_err(|_| err(GuardError::WrongAccount))?;
         let params = entry.metadata.static_market_params();
         if params.asset_id() == p.asset_id {
-            base_lot_decimals = Some(params.base_lot_decimals);
+            found = Some((params.base_lot_decimals, params.market_account));
             break;
         }
     }
-    let bld = base_lot_decimals.ok_or(err(GuardError::AssetNotFound))? as i32;
-    let exp = p.spot_decimals as i32 - bld;
+    let (bld, orderbook) = found.ok_or(err(GuardError::AssetNotFound))?;
+    let exp = p.spot_decimals as i32 - bld as i32;
     if !(0..=18).contains(&exp) {
         return Err(err(GuardError::LotSizeMismatch));
     }
-    10u64.checked_pow(exp as u32).ok_or(err(GuardError::Overflow))
+    let atoms_per_lot = 10u64.checked_pow(exp as u32).ok_or(err(GuardError::Overflow))?;
+    Ok(Market { atoms_per_lot, orderbook })
 }
 
 // ================================================================================================
@@ -460,11 +675,11 @@ fn atoms_per_lot(ctx: &Ctx, p: &Params) -> Result<u64, ProgramError> {
 // ================================================================================================
 
 /// Authorization-level checks shared by Pre and Post. Returns atoms_per_lot.
-fn check_authorization(ctx: &Ctx, p: &Params) -> Result<u64, ProgramError> {
+fn check_authorization(p: &Params, market: &Market) -> Result<u64, ProgramError> {
     if Clock::get()?.slot > p.valid_until_slot {
         return Err(err(GuardError::AuthorizationExpired));
     }
-    let k = atoms_per_lot(ctx, p)?;
+    let k = market.atoms_per_lot;
     // The authorized spot quantity must be exactly representable as perp lots.
     let implied = (p.perp_reduce_lots as u128).checked_mul(k as u128).ok_or(err(GuardError::Overflow))?;
     if implied != p.spot_sell_atoms as u128 {
@@ -484,8 +699,8 @@ fn expected_perp_after(p: &Params) -> Result<i64, ProgramError> {
     if p0 < 0 { p0.checked_add(n) } else { p0.checked_sub(n) }.ok_or(err(GuardError::Overflow))
 }
 
-fn pre(ctx: &Ctx, p: &Params) -> ProgramResult {
-    check_authorization(ctx, p)?;
+fn pre(ctx: &Ctx, p: &Params, market: &Market) -> ProgramResult {
+    check_authorization(p, market)?;
 
     let s0 = spot_exposure(ctx, p)?;
     if s0 != p.expected_spot_before || s0 < p.spot_sell_atoms {
@@ -500,8 +715,8 @@ fn pre(ctx: &Ctx, p: &Params) -> ProgramResult {
     Ok(())
 }
 
-fn post(ctx: &Ctx, p: &Params) -> ProgramResult {
-    let k = check_authorization(ctx, p)?;
+fn post(ctx: &Ctx, p: &Params, market: &Market) -> ProgramResult {
+    let k = check_authorization(p, market)?;
 
     let s0 = p.expected_spot_before;
     let q0 = p.expected_quote_before;

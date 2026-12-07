@@ -11,7 +11,8 @@ pub const IX_PRE: u8 = 0;
 /// `Post` instruction tag: verifies the final state against the authorization.
 pub const IX_POST: u8 = 1;
 
-pub const PARAMS_VERSION: u8 = 1;
+/// Wire-format version. v2 adds `perp_price_limit_ticks` (the authorised worst perp price).
+pub const PARAMS_VERSION: u8 = 2;
 
 /// Operation kinds. Only the matched unwind is implemented in v1.
 pub const OP_UNWIND: u8 = 1;
@@ -25,7 +26,7 @@ pub const OP_UNWIND: u8 = 1;
 pub const SPOT_TOKEN: u8 = 0;
 pub const SPOT_NATIVE_SOL: u8 = 1;
 
-pub const PARAMS_LEN: usize = 140;
+pub const PARAMS_LEN: usize = 148;
 /// `Pre` instruction data: tag + params.
 pub const IX_DATA_LEN: usize = 1 + PARAMS_LEN;
 /// `Post` instruction data: the tag only. Its parameters are read from the unique `Pre`
@@ -60,6 +61,10 @@ pub struct Params {
     pub perp_reduce_lots: u64,
     /// Minimum quote-token proceeds (atoms of the quote mint).
     pub quote_min_out_atoms: u64,
+    /// Worst perp price the user authorises, in Phoenix ticks. The Phoenix order's own limit price
+    /// must be no higher than this when buying (reducing a short) and no lower when selling
+    /// (reducing a long). An IOC order never fills beyond its limit, so this bounds the fill price.
+    pub perp_price_limit_ticks: u64,
     pub spot_mint: [u8; 32],
     pub quote_mint: [u8; 32],
 }
@@ -86,7 +91,8 @@ impl Params {
     /// 0 version, 1 op, 2 spot_mode, 3 spot_decimals, 4..8 asset_id, 8 gti_count, 9 atb_count,
     /// 10..12 max_basis_bps, 12..20 nonce, 20..28 valid_until_slot, 28..36 expected_spot_before,
     /// 36..44 expected_perp_before, 44..52 expected_quote_before, 52..60 spot_sell_atoms,
-    /// 60..68 perp_reduce_lots, 68..76 quote_min_out_atoms, 76..108 spot_mint, 108..140 quote_mint.
+    /// 60..68 perp_reduce_lots, 68..76 quote_min_out_atoms, 76..84 perp_price_limit_ticks,
+    /// 84..116 spot_mint, 116..148 quote_mint.
     pub fn encode(&self) -> [u8; PARAMS_LEN] {
         let mut b = [0u8; PARAMS_LEN];
         b[0] = self.version;
@@ -105,8 +111,9 @@ impl Params {
         put_u64(&mut b, 52, self.spot_sell_atoms);
         put_u64(&mut b, 60, self.perp_reduce_lots);
         put_u64(&mut b, 68, self.quote_min_out_atoms);
-        b[76..108].copy_from_slice(&self.spot_mint);
-        b[108..140].copy_from_slice(&self.quote_mint);
+        put_u64(&mut b, 76, self.perp_price_limit_ticks);
+        b[84..116].copy_from_slice(&self.spot_mint);
+        b[116..148].copy_from_slice(&self.quote_mint);
         b
     }
 
@@ -116,9 +123,9 @@ impl Params {
             return None;
         }
         let mut spot_mint = [0u8; 32];
-        spot_mint.copy_from_slice(&b[76..108]);
+        spot_mint.copy_from_slice(&b[84..116]);
         let mut quote_mint = [0u8; 32];
-        quote_mint.copy_from_slice(&b[108..140]);
+        quote_mint.copy_from_slice(&b[116..148]);
         Some(Self {
             version: b[0],
             op: b[1],
@@ -136,6 +143,7 @@ impl Params {
             spot_sell_atoms: get_u64(b, 52),
             perp_reduce_lots: get_u64(b, 60),
             quote_min_out_atoms: get_u64(b, 68),
+            perp_price_limit_ticks: get_u64(b, 76),
             spot_mint,
             quote_mint,
         })
@@ -170,6 +178,12 @@ pub enum GuardError {
     Overflow = 6021,
     DuplicateGuard = 6022,
     MissingPhoenixOrder = 6023,
+    /// The Phoenix order is not the authorised one (kind, side, size, flags, accounts or market).
+    OrderMismatch = 6024,
+    /// The Phoenix order's limit price is looser than the authorised perp price bound.
+    PriceBoundViolated = 6025,
+    /// The spot leg is not exactly one Jupiter route touching the authorised spot and quote accounts.
+    SpotLegMismatch = 6026,
 }
 
 impl GuardError {
@@ -203,6 +217,9 @@ impl GuardError {
             6021 => Overflow,
             6022 => DuplicateGuard,
             6023 => MissingPhoenixOrder,
+            6024 => OrderMismatch,
+            6025 => PriceBoundViolated,
+            6026 => SpotLegMismatch,
             _ => return None,
         })
     }
@@ -233,6 +250,9 @@ impl GuardError {
             Overflow => "Overflow",
             DuplicateGuard => "DuplicateGuard",
             MissingPhoenixOrder => "MissingPhoenixOrder",
+            OrderMismatch => "OrderMismatch",
+            PriceBoundViolated => "PriceBoundViolated",
+            SpotLegMismatch => "SpotLegMismatch",
         }
     }
 }
@@ -363,6 +383,7 @@ mod tests {
             spot_sell_atoms: 50_000_000_000,
             perp_reduce_lots: 5_000,
             quote_min_out_atoms: 7_000_000,
+            perp_price_limit_ticks: 5_960_000,
             spot_mint: [1; 32],
             quote_mint: [2; 32],
         }
@@ -411,12 +432,12 @@ mod tests {
 
     #[test]
     fn error_codes_roundtrip() {
-        for c in 6000..=6023u32 {
+        for c in 6000..=6026u32 {
             let e = GuardError::from_code(c).expect("code in range");
             assert_eq!(e.code(), c);
             assert!(!e.name().is_empty());
         }
         assert!(GuardError::from_code(5999).is_none());
-        assert!(GuardError::from_code(6024).is_none());
+        assert!(GuardError::from_code(6027).is_none());
     }
 }
