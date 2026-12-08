@@ -13,14 +13,12 @@
     "dev": "next dev",
     "prebuild": "node scripts/sync-evidence.mjs --production",
     "build": "next build",
-    "build:fixture": "HEDDLE_ALLOW_DEV_FIXTURE=1 pnpm run build",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
-    "evidence:sync": "node scripts/sync-evidence.mjs",
-    "fixture:make": "node scripts/make-dev-fixture.mjs"
+    "evidence:sync": "node scripts/sync-evidence.mjs"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "5.3.1",

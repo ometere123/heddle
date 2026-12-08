@@ -1,0 +1,50 @@
+/* The loom: strands, hold-to-weave, swatches. */
+@property --ws { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --wp { syntax: '<number>'; inherits: true; initial-value: 0; }
+
+/* ---- strands (spot + perp threads on one bar) ---- */
+.strands { display: block; width: 100%; height: auto; overflow: visible; --ws: var(--weave); --wp: var(--weave); --sk: calc(var(--sf) + (var(--st) - var(--sf)) * var(--ws)); --pk: calc(var(--pf) + (var(--pt) - var(--pf)) * var(--wp)); transition: --ws 0.5s var(--ease), --wp 0.5s var(--ease); }
+[data-weaving='live'] .strands { transition: none; }
+.strands__bar { fill: var(--text); transform: translateY(calc(var(--ws) * 12px)); }
+.strands__bar--wp { transform: translateY(calc(var(--wp) * 12px)); }
+.strands__label { font: 700 10px var(--font-mono-stack); letter-spacing: 0.16em; }
+.strands__label--spot { fill: var(--spot-ink); }
+.strands__label--perp { fill: var(--perp-ink); }
+.strand line { fill: none; stroke-width: 4.4; stroke-linecap: round; }
+.strand--spot line { stroke: var(--spot); }
+.strand--perp line { stroke: var(--perp); }
+.strand__matched, .strand__slack { transform-origin: 0 var(--t0); }
+.strand__matched { transform: scaleY(min(var(--sk), var(--pk))); }
+.strand__slack line { stroke-width: 3.4px; stroke-dasharray: 0.1 7; vector-effect: non-scaling-stroke; }
+.strand__slack--spot { transform: translateY(calc(min(var(--sk), var(--pk)) * var(--L))) scaleY(max(calc(var(--sk) - var(--pk)), 0)); }
+.strand__slack--perp { transform: translateY(calc(min(var(--sk), var(--pk)) * var(--L))) scaleY(max(calc(var(--pk) - var(--sk)), 0)); }
+.strands__ticks line { stroke: var(--text-3); stroke-width: 1.3; stroke-dasharray: 3 3; }
+.strands--leak .strand__slack line { stroke: var(--snag); }
+
+/* ---- hold-to-weave ---- */
+.hold-wrap { display: grid; gap: var(--s2); }
+.hold { --hold: 0; position: relative; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 4.5rem; padding: 0.85rem 1rem; border-radius: var(--r); border: 2px solid var(--text); background: var(--surface); color: var(--text); font: 650 1.2rem/1.1 var(--font-display-stack); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overflow: hidden; transition: transform 0.12s var(--ease), box-shadow 0.12s, background-color 0.2s; box-shadow: var(--shadow); }
+.hold[data-phase='holding'] { cursor: grabbing; transform: translateY(2px); box-shadow: none; }
+.hold:disabled { cursor: default; }
+.hold__tracks { position: absolute; inset: 0; display: grid; grid-template-rows: 1fr 1fr; pointer-events: none; }
+.hold__track { transform-origin: left center; transform: scaleX(var(--hold)); }
+.hold__track--spot { background: color-mix(in srgb, var(--spot) 38%, transparent); }
+.hold__track--perp { background: color-mix(in srgb, var(--perp) 38%, transparent); }
+.hold__label { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 0.6rem; }
+.hold__label .icon { width: 1.3em; height: 1.3em; }
+.hold__steps { position: absolute; right: 0.9rem; top: 50%; transform: translateY(-50%); z-index: 1; font: 650 0.8rem/1 var(--font-mono-stack); color: var(--text-2); }
+.hold[data-phase='done'] { background: var(--ok-tint); border-color: var(--ok); color: var(--ok-ink); }
+.hold[data-phase='done'] .hold__track { opacity: 0.5; }
+.hold__help { margin: 0; font-size: 0.88rem; color: var(--text-2); }
+.hold__alt { justify-self: start; }
+.hold__arm { display: flex; flex-wrap: wrap; gap: var(--s2); }
+
+/* ---- swatches ---- */
+.swatch { display: block; flex: none; border-radius: 3px; background: var(--surface-3); box-shadow: 0 0 0 1.5px var(--thread-edge); }
+.swatch .sw-w0 { fill: var(--w0); } .swatch .sw-w1 { fill: var(--w1); } .swatch .sw-w2 { fill: var(--w2); } .swatch .sw-w3 { fill: var(--w3); }
+.swatch .sw-f0 { fill: var(--f0); } .swatch .sw-f1 { fill: var(--f1); } .swatch .sw-f2 { fill: var(--f2); } .swatch .sw-f3 { fill: var(--f3); }
+.swatch .sw-shade { fill: rgb(0 0 0 / 0.3); }
+.swatch .sw-bare { opacity: 0.5; }
+.swatch .sw-snag { fill: var(--snag); stroke: var(--text); stroke-width: 0.7; }
+.swatch .sw-slub { fill: var(--slub); stroke: var(--text); stroke-width: 0.7; }
+.swatch .sw-stray { stroke: var(--snag); stroke-width: 1.7; stroke-dasharray: 3 2; fill: none; }

@@ -1,0 +1,93 @@
+/* The Loom: design tokens. Natural dyes on linen; one accent per meaning, used consistently. */
+@property --weave { syntax: '<number>'; inherits: true; initial-value: 0; }
+
+:root {
+  color-scheme: light dark;
+
+  /* ground */
+  --bg: #efe8d8; /* linen */
+  --surface: #f7f2e6;
+  --surface-2: #e8dfcb;
+  --surface-3: #dcd0b6;
+  --text: #201a14; /* walnut ink */
+  --text-2: #4a4237;
+  --text-3: #655b4d;
+  --rule: rgb(32 26 20 / 0.16);
+  --rule-strong: rgb(32 26 20 / 0.42);
+
+  /* dyes: fill colour, text-safe ink, quiet tint */
+  --spot: #26337a; /* indigo: the spot thread */
+  --spot-ink: #26337a;
+  --spot-tint: #d9dcf0;
+  --perp: #b4432c; /* madder: the perp thread, danger */
+  --perp-ink: #94331f;
+  --perp-tint: #f1d6cd;
+  --caution: #d8a21e; /* weld: caution, stale, mainnet data */
+  --caution-ink: #6a4d00;
+  --caution-tint: #f3e5b6;
+  --ok: #2f7a66; /* verdigris: committed, verified */
+  --ok-ink: #1d6652;
+  --ok-tint: #d0e7dd;
+  --snag: #d92b17; /* the red float in a swatch: a leaked exposure */
+  --slub: #e0a40a;
+
+  --focus: #26337a;
+  --on-ink: #f7f2e6; /* text on --text-coloured fills */
+  --shadow: 0 1px 0 rgb(32 26 20 / 0.06), 0 6px 18px -10px rgb(32 26 20 / 0.28);
+
+  /* cloth shades used by swatches (warp = spot family, weft = perp family) */
+  --w0: #1c2763; --w1: #26337a; --w2: #34449a; --w3: #4b5cb4;
+  --f0: #7a3526; --f1: #8c4231; --f2: #6a2d20; --f3: #a1553f;
+  --thread-edge: rgb(32 26 20 / 0.45);
+
+  /* type */
+  --font-display-stack: var(--font-display), 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --font-ui-stack: var(--font-ui), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono-stack: var(--font-mono), ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* rhythm */
+  --s1: 0.25rem; --s2: 0.5rem; --s3: 0.75rem; --s4: 1rem; --s5: 1.5rem; --s6: 2rem; --s7: 3rem; --s8: 4.5rem;
+  --r-sm: 6px; --r: 10px; --r-lg: 16px;
+  --maxw: 72rem;
+  --pad: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
+  --tap: 2.75rem; /* 44px */
+  --header-h: 3.5rem;
+  --ease: cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14110e; /* night loom */
+    --surface: #1c1713;
+    --surface-2: #26201a;
+    --surface-3: #33291f;
+    --text: #efe8d8;
+    --text-2: #cdc3af;
+    --text-3: #aca08a;
+    --rule: rgb(239 232 216 / 0.16);
+    --rule-strong: rgb(239 232 216 / 0.45);
+
+    --spot: #6f80dc;
+    --spot-ink: #a3b0f2;
+    --spot-tint: #222a52;
+    --perp: #d9694f;
+    --perp-ink: #f09a84;
+    --perp-tint: #4a2219;
+    --caution: #e3b23c;
+    --caution-ink: #ecc766;
+    --caution-tint: #3f3110;
+    --ok: #4eb596;
+    --ok-ink: #7fd1b6;
+    --ok-tint: #173b30;
+    --snag: #ff5a40;
+    --slub: #f0b429;
+
+    --focus: #a3b0f2;
+    --on-ink: #14110e;
+    --shadow: 0 1px 0 rgb(0 0 0 / 0.4), 0 8px 22px -12px rgb(0 0 0 / 0.7);
+
+    --w0: #3b4894; --w1: #4c5bb0; --w2: #6071c8; --w3: #7a8ae0;
+    --f0: #a8503d; --f1: #bd604a; --f2: #8f4231; --f3: #cf7a62;
+    --thread-edge: rgb(0 0 0 / 0.55);
+  }
+}
