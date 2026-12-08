@@ -7,7 +7,7 @@ use std::process::Command;
 
 use base64::Engine;
 use heddle_harness::programs::mainnet_rpc_urls;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use solana_commitment_config::CommitmentConfig;
 use solana_keypair::Keypair;
 use solana_pubkey::Pubkey;
@@ -18,10 +18,16 @@ const WSOL: &str = "So11111111111111111111111111111111111111112";
 const USDC: &str = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 
 fn main() {
-    let sell: u64 = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(4_000_000_000);
-    let out = std::env::args()
-        .nth(2)
-        .unwrap_or_else(|| format!("{}/fixtures/jupiter-route.json", env!("CARGO_MANIFEST_DIR").trim_end_matches("/harness")));
+    let sell: u64 = std::env::args()
+        .nth(1)
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(4_000_000_000);
+    let out = std::env::args().nth(2).unwrap_or_else(|| {
+        format!(
+            "{}/fixtures/jupiter-route.json",
+            env!("CARGO_MANIFEST_DIR").trim_end_matches("/harness")
+        )
+    });
 
     // The taker is the deterministic localnet user "alice" (see world.rs).
     let taker = Keypair::new_from_array(phoenix_rise_litesvm_test::sdk_localnet_seed_bytes(
@@ -34,8 +40,13 @@ fn main() {
         "https://api.jup.ag/swap/v2/build?inputMint={WSOL}&outputMint={USDC}&amount={sell}&taker={taker}&slippageBps=50&dexes=Whirlpool&maxAccounts=30"
     );
     let body = curl(&url);
-    let route: Value = serde_json::from_str(&body).unwrap_or_else(|e| panic!("jupiter json: {e}: {}", &body[..body.len().min(300)]));
-    assert!(route["swapInstruction"].is_object(), "no swapInstruction: {}", &body[..body.len().min(400)]);
+    let route: Value = serde_json::from_str(&body)
+        .unwrap_or_else(|e| panic!("jupiter json: {e}: {}", &body[..body.len().min(300)]));
+    assert!(
+        route["swapInstruction"].is_object(),
+        "no swapInstruction: {}",
+        &body[..body.len().min(400)]
+    );
 
     // Every account the route touches (setup + swap + cleanup), minus the user's own not-yet-created ones.
     let mut keys: BTreeSet<String> = BTreeSet::new();
@@ -112,7 +123,9 @@ fn main() {
         "wrote {out}: {} accounts, {} ALTs, slot {slot}, quote {} -> {} (threshold {})",
         fixture["accounts"].as_array().unwrap().len(),
         alts.len(),
-        route["inAmount"], route["outAmount"], route["otherAmountThreshold"]
+        route["inAmount"],
+        route["outAmount"],
+        route["otherAmountThreshold"]
     );
 }
 
@@ -121,6 +134,10 @@ fn curl(url: &str) -> String {
         .args(["-sS", "-m", "30", "-H", "accept: application/json", url])
         .output()
         .expect("run curl");
-    assert!(out.status.success(), "curl failed: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "curl failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     String::from_utf8(out.stdout).expect("utf8")
 }

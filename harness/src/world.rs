@@ -2,17 +2,19 @@
 //! a funded user with an open SOL short, and the Heddle guard program loaded next to them.
 use std::path::PathBuf;
 
-use heddle_ix::{ids, GuardError, Params, IX_POST, IX_PRE, OP_UNWIND, PARAMS_VERSION, SPOT_NATIVE_SOL};
+use heddle_ix::{
+    GuardError, IX_POST, IX_PRE, OP_UNWIND, PARAMS_VERSION, Params, SPOT_NATIVE_SOL, ids,
+};
 use litesvm::types::{FailedTransactionMetadata, TransactionMetadata};
 use phoenix_rise_ix::admin::{MarketConfig, MarketFees};
 use phoenix_rise_ix::constants::{get_ember_state_address, get_ember_vault_address};
 use phoenix_rise_ix::create_ata::create_associated_token_account_idempotent_ix;
-use phoenix_rise_ix::deposit_funds::{create_deposit_funds_ix, DepositFundsParams};
-use phoenix_rise_ix::ember_deposit::{create_ember_deposit_ix, EmberDepositParams};
+use phoenix_rise_ix::deposit_funds::{DepositFundsParams, create_deposit_funds_ix};
+use phoenix_rise_ix::ember_deposit::{EmberDepositParams, create_ember_deposit_ix};
 use phoenix_rise_ix::types::Side;
 use phoenix_rise_litesvm_test::{
-    sdk_localnet_seed_bytes, FixtureActor, FixturePrice, OrderOptions, OrderSize, SdkLocalnetContext,
-    SdkLocalnetProgram, SdkLocalnetProgramPaths,
+    FixtureActor, FixturePrice, OrderOptions, OrderSize, SdkLocalnetContext, SdkLocalnetProgram,
+    SdkLocalnetProgramPaths, sdk_localnet_seed_bytes,
 };
 use solana_account::Account;
 use solana_instruction::{AccountMeta, Instruction};
@@ -126,7 +128,9 @@ impl Sent {
         use solana_instruction::error::InstructionError;
         use solana_transaction_error::TransactionError;
         let (code, ix) = match &f.err {
-            TransactionError::InstructionError(i, InstructionError::Custom(c)) => (Some(*c), Some(*i)),
+            TransactionError::InstructionError(i, InstructionError::Custom(c)) => {
+                (Some(*c), Some(*i))
+            }
             TransactionError::InstructionError(i, _) => (None, Some(*i)),
             _ => (None, None),
         };
@@ -158,7 +162,11 @@ impl Sent {
         self.logs
             .iter()
             .filter_map(|l| l.strip_prefix("Program data: "))
-            .filter_map(|b| base64::engine::general_purpose::STANDARD.decode(b.trim()).ok())
+            .filter_map(|b| {
+                base64::engine::general_purpose::STANDARD
+                    .decode(b.trim())
+                    .ok()
+            })
             .collect()
     }
     /// The matching-engine response of the Phoenix order in this transaction (what Phoenix itself
@@ -168,17 +176,23 @@ impl Sent {
         let prefix = format!("Program return: {} ", ids::PHOENIX_ETERNAL);
         self.logs.iter().rev().find_map(|l| {
             let b = l.strip_prefix(&prefix)?;
-            let raw = base64::engine::general_purpose::STANDARD.decode(b.trim()).ok()?;
+            let raw = base64::engine::general_purpose::STANDARD
+                .decode(b.trim())
+                .ok()?;
             phoenix_rise_ix::return_data::decode_matching_engine_cpi_response(&raw).ok()
         })
     }
     /// The guard's `Pre` record (measured before-state), if the transaction got that far.
     pub fn pre_record(&self) -> Option<heddle_ix::PreRecord> {
-        self.program_data().iter().find_map(|d| heddle_ix::PreRecord::decode(d))
+        self.program_data()
+            .iter()
+            .find_map(|d| heddle_ix::PreRecord::decode(d))
     }
     /// The guard's `Post` receipt (measured after-state), present only if the unwind committed.
     pub fn receipt(&self) -> Option<heddle_ix::Receipt> {
-        self.program_data().iter().find_map(|d| heddle_ix::Receipt::decode(d))
+        self.program_data()
+            .iter()
+            .find_map(|d| heddle_ix::Receipt::decode(d))
     }
 }
 
@@ -199,11 +213,17 @@ impl World {
             .symbol("SOL")
             .base_lot_decimals(SOL_BASE_LOT_DECIMALS)
             .tick_size_in_quote_lots_per_base_lot(100)
-            .fees(MarketFees { taker_fee_micro: 350, maker_fee_micro: 50 })
+            .fees(MarketFees {
+                taker_fee_micro: 350,
+                maker_fee_micro: 50,
+            })
             .open_interest_cap(100_000_000)
             .build()
             .expect("SOL market config");
-        let price = FixturePrice { value: (mark_usd * 1000.0).round() as u64, expo: 3 };
+        let price = FixturePrice {
+            value: (mark_usd * 1000.0).round() as u64,
+            expo: 3,
+        };
         let mut ctx = SdkLocalnetContext::builder(paths)
             .market_with_price(sol, price)
             .extra_program(SdkLocalnetProgram::new(guard_id(), guard_so()))
@@ -218,7 +238,11 @@ impl World {
             &ctx.fixture.keypair_base_seed,
             &format!("actor:{USER_SEED}"),
         ));
-        assert_eq!(user_key.pubkey().to_string(), user.pubkey, "deterministic key derivation");
+        assert_eq!(
+            user_key.pubkey().to_string(),
+            user.pubkey,
+            "deterministic key derivation"
+        );
 
         let md = ctx.metadata_unchecked().expect("metadata");
         let k = md.keys();
@@ -235,7 +259,14 @@ impl World {
             spline: pk(&market.spline),
         };
         let sol_asset_id = sol_cfg.asset_id as u32;
-        World { ctx, user, user_key, keys, sol_asset_id, mark_usd }
+        World {
+            ctx,
+            user,
+            user_key,
+            keys,
+            sol_asset_id,
+            mark_usd,
+        }
     }
 
     pub fn user_pk(&self) -> Pubkey {
@@ -263,12 +294,27 @@ impl World {
         let lamports = self.ctx.svm.minimum_balance_for_rent_exemption(165);
         self.ctx
             .svm
-            .set_account(ata_key, Account { lamports, data: d, owner: token_program(), executable: false, rent_epoch: 0 })
+            .set_account(
+                ata_key,
+                Account {
+                    lamports,
+                    data: d,
+                    owner: token_program(),
+                    executable: false,
+                    rent_epoch: 0,
+                },
+            )
             .expect("set wallet usdc");
     }
 
     /// Create/overwrite an initialised SPL token account `address` for `owner` holding `atoms`.
-    pub fn set_token_account(&mut self, address: Pubkey, owner: &Pubkey, mint: &Pubkey, atoms: u64) {
+    pub fn set_token_account(
+        &mut self,
+        address: Pubkey,
+        owner: &Pubkey,
+        mint: &Pubkey,
+        atoms: u64,
+    ) {
         let mut d = vec![0u8; 165];
         d[0..32].copy_from_slice(mint.as_ref());
         d[32..64].copy_from_slice(owner.as_ref());
@@ -277,13 +323,24 @@ impl World {
         let lamports = self.ctx.svm.minimum_balance_for_rent_exemption(165);
         self.ctx
             .svm
-            .set_account(address, Account { lamports, data: d, owner: token_program(), executable: false, rent_epoch: 0 })
+            .set_account(
+                address,
+                Account {
+                    lamports,
+                    data: d,
+                    owner: token_program(),
+                    executable: false,
+                    rent_epoch: 0,
+                },
+            )
             .expect("set token account");
     }
 
     /// Spot exposure under the guard's native-SOL model: lamports of {wallet, wSOL ATA, USDC ATA}.
     pub fn spot_lamports(&self) -> u64 {
-        self.lamports(&self.user_pk()) + self.lamports(&self.user_wsol_ata()) + self.lamports(&self.user_usdc_ata())
+        self.lamports(&self.user_pk())
+            + self.lamports(&self.user_wsol_ata())
+            + self.lamports(&self.user_usdc_ata())
     }
 
     /// Deposit `atoms` of wallet USDC into Phoenix collateral through the REAL Ember program and the
@@ -293,7 +350,9 @@ impl World {
         let (authority, canonical) = (self.user_pk(), self.collateral_mint());
         let wrapper_ata = ata(&authority, &canonical);
         let ixs: Vec<Instruction> = vec![
-            create_associated_token_account_idempotent_ix(authority, authority, canonical).expect("ata").into(),
+            create_associated_token_account_idempotent_ix(authority, authority, canonical)
+                .expect("ata")
+                .into(),
             create_ember_deposit_ix(
                 EmberDepositParams::builder()
                     .trader(authority)
@@ -381,7 +440,10 @@ impl World {
     /// Signed SOL-PERP position in base lots, read through Phoenix's Hawkeye view program.
     pub fn position_lots(&mut self) -> i64 {
         let user = self.user.clone();
-        self.ctx.position(&user, "SOL").expect("hawkeye position").base_lots
+        self.ctx
+            .position(&user, "SOL")
+            .expect("hawkeye position")
+            .base_lots
     }
 
     /// Open a short of `lots` base lots by selling into the book (a plain Phoenix IOC order).
@@ -410,7 +472,9 @@ impl World {
                 Side::Bid,
                 OrderSize::BaseLots(lots),
                 price_cap_usd,
-                OrderOptions::default().reduce_only(true).min_base_lots_to_fill(min_fill),
+                OrderOptions::default()
+                    .reduce_only(true)
+                    .min_base_lots_to_fill(min_fill),
             )
             .expect("build reduce-only order")
     }
@@ -429,8 +493,18 @@ impl World {
             AccountMeta::new_readonly(self.trader_pk(), false),
             AccountMeta::new_readonly(self.ember_state(), false),
         ];
-        m.extend(self.keys.gti.iter().map(|k| AccountMeta::new_readonly(*k, false)));
-        m.extend(self.keys.atb.iter().map(|k| AccountMeta::new_readonly(*k, false)));
+        m.extend(
+            self.keys
+                .gti
+                .iter()
+                .map(|k| AccountMeta::new_readonly(*k, false)),
+        );
+        m.extend(
+            self.keys
+                .atb
+                .iter()
+                .map(|k| AccountMeta::new_readonly(*k, false)),
+        );
         m
     }
 
@@ -490,10 +564,18 @@ impl World {
     pub fn pre_ix(&self, p: &Params) -> Instruction {
         let mut data = vec![IX_PRE];
         data.extend_from_slice(&p.encode());
-        Instruction { program_id: guard_id(), accounts: self.guard_metas(), data }
+        Instruction {
+            program_id: guard_id(),
+            accounts: self.guard_metas(),
+            data,
+        }
     }
     pub fn post_ix(&self) -> Instruction {
-        Instruction { program_id: guard_id(), accounts: self.guard_metas(), data: vec![IX_POST] }
+        Instruction {
+            program_id: guard_id(),
+            accounts: self.guard_metas(),
+            data: vec![IX_POST],
+        }
     }
 }
 
@@ -522,13 +604,30 @@ fn canonicalise_usdc(ctx: &mut SdkLocalnetContext) {
     let fake = ctx.fake_usdc_mint();
     let canonical = usdc_mint();
     let mint = ctx.svm.get_account(&fake).expect("fixture usdc mint");
-    ctx.svm.set_account(canonical, mint).expect("canonical mint");
+    ctx.svm
+        .set_account(canonical, mint)
+        .expect("canonical mint");
     for (addr, off, what) in [
-        (get_ember_state_address().expect("ember state"), 40usize, "ember state usdc mint"),
-        (get_ember_vault_address().expect("ember vault"), 0usize, "ember vault mint"),
+        (
+            get_ember_state_address().expect("ember state"),
+            40usize,
+            "ember state usdc mint",
+        ),
+        (
+            get_ember_vault_address().expect("ember vault"),
+            0usize,
+            "ember vault mint",
+        ),
     ] {
-        let mut acc = ctx.svm.get_account(&addr).unwrap_or_else(|| panic!("{what}: account missing"));
-        assert_eq!(&acc.data[off..off + 32], fake.as_ref(), "{what}: unexpected layout");
+        let mut acc = ctx
+            .svm
+            .get_account(&addr)
+            .unwrap_or_else(|| panic!("{what}: account missing"));
+        assert_eq!(
+            &acc.data[off..off + 32],
+            fake.as_ref(),
+            "{what}: unexpected layout"
+        );
         acc.data[off..off + 32].copy_from_slice(canonical.as_ref());
         ctx.svm.set_account(addr, acc).expect("patch ember");
     }
@@ -553,7 +652,13 @@ pub fn alt_account(addresses: &[Pubkey], lamports: u64) -> Account {
     for a in addresses {
         d.extend_from_slice(a.as_ref());
     }
-    Account { lamports, data: d, owner: pk(ALT_PROGRAM), executable: false, rent_epoch: 0 }
+    Account {
+        lamports,
+        data: d,
+        owner: pk(ALT_PROGRAM),
+        executable: false,
+        rent_epoch: 0,
+    }
 }
 
 impl World {
@@ -562,22 +667,44 @@ impl World {
     ///
     /// Invoked program ids can never live in a lookup table, so they stay static; everything else
     /// (sysvar, Phoenix config/index/buffer/orderbook/spline, mints, ...) moves to one-byte indexes.
-    pub fn install_heddle_alt(&mut self, ixs: &[Instruction]) -> solana_message::AddressLookupTableAccount {
-        let user = [self.user_pk(), self.trader_pk(), self.user_wsol_ata(), self.user_usdc_ata()];
-        let programs: std::collections::BTreeSet<Pubkey> = ixs.iter().map(|i| i.program_id).collect();
+    pub fn install_heddle_alt(
+        &mut self,
+        ixs: &[Instruction],
+    ) -> solana_message::AddressLookupTableAccount {
+        let user = [
+            self.user_pk(),
+            self.trader_pk(),
+            self.user_wsol_ata(),
+            self.user_usdc_ata(),
+        ];
+        let programs: std::collections::BTreeSet<Pubkey> =
+            ixs.iter().map(|i| i.program_id).collect();
         let mut keys: Vec<Pubkey> = vec![];
         for ix in ixs {
             for m in &ix.accounts {
-                if m.is_signer || user.contains(&m.pubkey) || programs.contains(&m.pubkey) || keys.contains(&m.pubkey) {
+                if m.is_signer
+                    || user.contains(&m.pubkey)
+                    || programs.contains(&m.pubkey)
+                    || keys.contains(&m.pubkey)
+                {
                     continue;
                 }
                 keys.push(m.pubkey);
             }
         }
         let key = Pubkey::find_program_address(&[b"heddle-alt"], &guard_id()).0;
-        let lamports = self.ctx.svm.minimum_balance_for_rent_exemption(56 + 32 * keys.len());
-        self.ctx.svm.set_account(key, alt_account(&keys, lamports)).expect("set alt");
-        solana_message::AddressLookupTableAccount { key, addresses: keys }
+        let lamports = self
+            .ctx
+            .svm
+            .minimum_balance_for_rent_exemption(56 + 32 * keys.len());
+        self.ctx
+            .svm
+            .set_account(key, alt_account(&keys, lamports))
+            .expect("set alt");
+        solana_message::AddressLookupTableAccount {
+            key,
+            addresses: keys,
+        }
     }
 
     /// Sign with the user's key and send as a v0 transaction (address-lookup tables optional).
@@ -587,12 +714,14 @@ impl World {
         ixs: &[Instruction],
         alts: &[solana_message::AddressLookupTableAccount],
     ) -> Sent {
-        use solana_message::{v0, VersionedMessage};
+        use solana_message::{VersionedMessage, v0};
         use solana_transaction::versioned::VersionedTransaction;
         self.ctx.svm.expire_blockhash();
         let bh = self.ctx.svm.latest_blockhash();
-        let msg = v0::Message::try_compile(&self.user_pk(), ixs, alts, bh).expect("compile v0 message");
-        let tx = VersionedTransaction::try_new(VersionedMessage::V0(msg), &[&self.user_key]).expect("sign");
+        let msg =
+            v0::Message::try_compile(&self.user_pk(), ixs, alts, bh).expect("compile v0 message");
+        let tx = VersionedTransaction::try_new(VersionedMessage::V0(msg), &[&self.user_key])
+            .expect("sign");
         let size = bincode::serialize(&tx).expect("serialize tx").len();
         match self.ctx.svm.send_transaction(tx) {
             Ok(m) => Sent::from_ok(&m, size),

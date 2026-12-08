@@ -10,8 +10,8 @@ use std::process::Command;
 use heddle_harness::evidence as ev;
 use heddle_harness::jupiter::Route;
 use heddle_harness::programs::{self, repo_root, sha256_hex};
-use heddle_harness::scenarios::{self, Setup, HEADROOM};
-use heddle_harness::world::{guard_so, ATOMS_PER_LOT};
+use heddle_harness::scenarios::{self, HEADROOM, Setup};
+use heddle_harness::world::{ATOMS_PER_LOT, guard_so};
 use heddle_ix::{GuardError, IX_PRE};
 
 fn git(args: &[&str]) -> String {
@@ -25,7 +25,10 @@ fn git(args: &[&str]) -> String {
 }
 
 fn main() {
-    let out: PathBuf = std::env::args().nth(1).map(PathBuf::from).unwrap_or_else(|| repo_root().join("evidence"));
+    let out: PathBuf = std::env::args()
+        .nth(1)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| repo_root().join("evidence"));
     let logs = out.join("logs");
     if logs.exists() {
         std::fs::remove_dir_all(&logs).expect("clear old logs");
@@ -63,13 +66,18 @@ fn main() {
         source: "heddle-build".into(),
     });
     let drift = programs::drift_report();
-    assert!(drift.is_empty(), "cached protocol binaries differ from fixtures/programs.lock.json: {drift:?}");
+    assert!(
+        drift.is_empty(),
+        "cached protocol binaries differ from fixtures/programs.lock.json: {drift:?}"
+    );
 
     // ---- setup block (the pristine quote) ----
     let quote = scenarios::measure_quote(&route, &Setup::default(), 400);
     let w = scenarios::build_world(&route, &Setup::default());
     let dirty = !Command::new("git")
-        .args(["diff", "--quiet", "HEAD", "--", "harness", "programs", "crates", "fixtures"])
+        .args([
+            "diff", "--quiet", "HEAD", "--", "harness", "programs", "crates", "fixtures",
+        ])
         .current_dir(repo_root())
         .status()
         .map(|s| s.success())
@@ -155,11 +163,21 @@ fn main() {
         summary: scenarios::summarize(&scenarios, guard_bytes.len() as u64),
         scenarios,
     };
-    std::fs::write(out.join("evidence.json"), serde_json::to_vec_pretty(&bundle).unwrap()).expect("write evidence.json");
+    std::fs::write(
+        out.join("evidence.json"),
+        serde_json::to_vec_pretty(&bundle).unwrap(),
+    )
+    .expect("write evidence.json");
 
     // ---- golden vectors for the TypeScript client ----
     let mut w = scenarios::build_world(&route, &Setup::default());
-    let p = w.unwind_params(400, quote.out0 - HEADROOM as u64, 50, quote.last_tick + 6, quote.cost0 + HEADROOM);
+    let p = w.unwind_params(
+        400,
+        quote.out0 - HEADROOM as u64,
+        50,
+        quote.last_tick + 6,
+        quote.cost0 + HEADROOM,
+    );
     let sample = |name: &str, p: &heddle_ix::Params| {
         let enc = p.encode();
         let mut ix = vec![IX_PRE];
@@ -190,7 +208,12 @@ fn main() {
     extreme.equity_before_max_atoms = i64::MAX;
     extreme.equity_after_min_atoms = i64::MIN;
     let c_of = |id: &str| {
-        bundle.scenarios.iter().find(|s| s.id == id).map(|s| &s.results[2]).expect("scenario")
+        bundle
+            .scenarios
+            .iter()
+            .find(|s| s.id == id)
+            .map(|s| &s.results[2])
+            .expect("scenario")
     };
     let ordinary = c_of("ordinary-partial-close");
     let golden = serde_json::json!({
@@ -207,16 +230,35 @@ fn main() {
         "errors": (6000..=6030u32).filter_map(|c| GuardError::from_code(c).map(|e| serde_json::json!({"code": c, "name": e.name()}))).collect::<Vec<_>>(),
         "equity_formula": "A = wallet_usdc + collateral_quote_lots + virtual_quote_lots + unsettled_funding_quote_lots (USDC atoms); cost = A_before - A_after",
     });
-    std::fs::write(out.join("golden-vectors.json"), serde_json::to_vec_pretty(&golden).unwrap()).expect("write golden");
+    std::fs::write(
+        out.join("golden-vectors.json"),
+        serde_json::to_vec_pretty(&golden).unwrap(),
+    )
+    .expect("write golden");
 
-    println!("wrote {} ({} scenarios) and golden-vectors.json", out.join("evidence.json").display(), bundle.scenarios.len());
+    println!(
+        "wrote {} ({} scenarios) and golden-vectors.json",
+        out.join("evidence.json").display(),
+        bundle.scenarios.len()
+    );
     for l in &bundle.summary.per_lane {
         println!(
             "{:<7} scenarios={} valid_completed={}/{} valid_rejected={} unauthorized_committed={} (leaks {}, changes {}) correctly_rejected={}",
-            l.lane, l.scenarios, l.valid_completed, l.valid_available, l.valid_rejected, l.unauthorized_committed, l.exposure_leak, l.unauthorized_change, l.correctly_rejected
+            l.lane,
+            l.scenarios,
+            l.valid_completed,
+            l.valid_available,
+            l.valid_rejected,
+            l.unauthorized_committed,
+            l.exposure_leak,
+            l.unauthorized_change,
+            l.correctly_rejected
         );
     }
-    println!("bypass attempts rejected by the guard: {}/{}", bundle.summary.bypass_rejected, bundle.summary.bypass_attempts);
+    println!(
+        "bypass attempts rejected by the guard: {}/{}",
+        bundle.summary.bypass_rejected, bundle.summary.bypass_attempts
+    );
 }
 
 fn bs58_hex(b: &[u8; 32]) -> String {

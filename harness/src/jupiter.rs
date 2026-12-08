@@ -12,7 +12,7 @@ use solana_message::AddressLookupTableAccount;
 use solana_pubkey::Pubkey;
 
 use crate::programs::{repo_root, require_so};
-use crate::world::{pk, World};
+use crate::world::{World, pk};
 
 pub const JUPITER_V6: &str = "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4";
 pub const WHIRLPOOL: &str = "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc";
@@ -41,7 +41,10 @@ fn s<'a>(v: &'a Value, k: &str) -> &'a str {
     v[k].as_str().unwrap_or_else(|| panic!("fixture field {k}"))
 }
 fn u(v: &Value) -> u64 {
-    v.as_str().map(|x| x.parse().unwrap()).or_else(|| v.as_u64()).expect("u64 field")
+    v.as_str()
+        .map(|x| x.parse().unwrap())
+        .or_else(|| v.as_u64())
+        .expect("u64 field")
 }
 
 fn decode_ix(v: &Value) -> Instruction {
@@ -58,7 +61,9 @@ fn decode_ix(v: &Value) -> Instruction {
     Instruction {
         program_id: pk(s(v, "programId")),
         accounts,
-        data: base64::engine::general_purpose::STANDARD.decode(s(v, "data")).expect("ix data b64"),
+        data: base64::engine::general_purpose::STANDARD
+            .decode(s(v, "data"))
+            .expect("ix data b64"),
     }
 }
 
@@ -68,9 +73,15 @@ impl Route {
     }
 
     pub fn load() -> Route {
-        let raw = std::fs::read(Self::fixture_path()).expect("fixtures/jupiter-route.json (run fetch_jupiter)");
+        let raw = std::fs::read(Self::fixture_path())
+            .expect("fixtures/jupiter-route.json (run fetch_jupiter)");
         let f: Value = serde_json::from_slice(&raw).expect("fixture json");
-        let alt_keys: Vec<String> = f["address_lookup_tables"].as_object().expect("alts").keys().cloned().collect();
+        let alt_keys: Vec<String> = f["address_lookup_tables"]
+            .as_object()
+            .expect("alts")
+            .keys()
+            .cloned()
+            .collect();
         let mut accounts = vec![];
         for a in f["accounts"].as_array().unwrap() {
             let key = pk(s(a, "pubkey"));
@@ -79,7 +90,9 @@ impl Route {
             }
             let acc = Account {
                 lamports: a["lamports"].as_u64().unwrap(),
-                data: base64::engine::general_purpose::STANDARD.decode(s(a, "data_b64")).unwrap(),
+                data: base64::engine::general_purpose::STANDARD
+                    .decode(s(a, "data_b64"))
+                    .unwrap(),
                 owner: pk(s(a, "owner")),
                 executable: false,
                 rent_epoch: 0,
@@ -92,11 +105,18 @@ impl Route {
             .iter()
             .map(|(k, v)| AddressLookupTableAccount {
                 key: pk(k),
-                addresses: v.as_array().unwrap().iter().map(|x| pk(x.as_str().unwrap())).collect(),
+                addresses: v
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|x| pk(x.as_str().unwrap()))
+                    .collect(),
             })
             .collect();
         let ixs = |k: &str| -> Vec<Instruction> {
-            f[k].as_array().map(|a| a.iter().map(decode_ix).collect()).unwrap_or_default()
+            f[k].as_array()
+                .map(|a| a.iter().map(decode_ix).collect())
+                .unwrap_or_default()
         };
         Route {
             taker: pk(s(&f, "taker")),
@@ -106,7 +126,9 @@ impl Route {
             compute_budget: ixs("compute_budget_instructions"),
             setup: ixs("setup_instructions"),
             swap: decode_ix(&f["swap_instruction"]),
-            cleanup: f["cleanup_instruction"].is_object().then(|| decode_ix(&f["cleanup_instruction"])),
+            cleanup: f["cleanup_instruction"]
+                .is_object()
+                .then(|| decode_ix(&f["cleanup_instruction"])),
             alts,
             snapshot_slot: f["provenance"]["snapshot_slot"].as_u64().unwrap(),
             snapshot_time: f["provenance"]["snapshot_block_time"].as_i64().unwrap(),
@@ -131,7 +153,11 @@ impl Route {
             .filter(|(_, w)| *w == needle)
             .map(|(i, _)| i)
             .collect();
-        assert_eq!(hits.len(), 1, "in_amount must appear exactly once in route data (found {hits:?})");
+        assert_eq!(
+            hits.len(),
+            1,
+            "in_amount must appear exactly once in route data (found {hits:?})"
+        );
         hits[0]
     }
 
@@ -182,7 +208,11 @@ impl Route {
     pub fn shift_pool_price_bps(&self, w: &mut World, bps: i32) {
         let key = self.pool_key();
         let mut acc = w.ctx.svm.get_account(&key).expect("pool installed");
-        assert_eq!(&acc.data[101..133], crate::world::wsol_mint().as_ref(), "SOL must be token A");
+        assert_eq!(
+            &acc.data[101..133],
+            crate::world::wsol_mint().as_ref(),
+            "SOL must be token A"
+        );
         let sqrt = u128::from_le_bytes(acc.data[65..81].try_into().unwrap());
         let ratio = 1.0 + f64::from(bps) / 10_000.0;
         let new_sqrt = ((sqrt as f64) * ratio.sqrt()) as u128;
@@ -205,7 +235,8 @@ impl Route {
         let svm = &mut w.ctx.svm;
         for (name, id) in [("jupiter_v6", JUPITER_V6), ("orca_whirlpool", WHIRLPOOL)] {
             let elf = std::fs::read(require_so(name)).expect("read program");
-            svm.add_program(pk(id), &elf).unwrap_or_else(|e| panic!("load {name}: {e:?}"));
+            svm.add_program(pk(id), &elf)
+                .unwrap_or_else(|e| panic!("load {name}: {e:?}"));
         }
         for (key, acc, is_alt) in &self.accounts {
             let mut acc = acc.clone();
@@ -214,7 +245,8 @@ impl Route {
                 // time), and Whirlpool refuses to run its reward accounting backwards in time.
                 // Only `reward_last_updated_timestamp` changes; price, liquidity, fees and ticks --
                 // everything the swap output depends on -- are the snapshot's.
-                acc.data[WHIRLPOOL_REWARD_TS..WHIRLPOOL_REWARD_TS + 8].copy_from_slice(&0u64.to_le_bytes());
+                acc.data[WHIRLPOOL_REWARD_TS..WHIRLPOOL_REWARD_TS + 8]
+                    .copy_from_slice(&0u64.to_le_bytes());
             }
             if *is_alt {
                 // Address-lookup tables are only usable at slots > last_extended_slot; the local

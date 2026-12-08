@@ -4,9 +4,10 @@ use heddle_harness::programs::*;
 fn main() {
     std::fs::create_dir_all(cache_dir()).expect("create cache dir");
     let mut lock = Lock {
-        note: "Deployed program-data fetched read-only from Solana mainnet (confirmed). Heddle never \
+        note:
+            "Deployed program-data fetched read-only from Solana mainnet (confirmed). Heddle never \
                ships these binaries; they are re-fetched and compared by SHA-256."
-            .into(),
+                .into(),
         fetched_unix: std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
@@ -20,7 +21,11 @@ fn main() {
                 std::fs::write(so_path(spec.name), &elf).expect("write so");
                 println!(
                     "{:<16} {} slot={} bytes={} sha256={}",
-                    entry.name, entry.program_id, entry.last_deployed_slot, entry.bytes, entry.sha256
+                    entry.name,
+                    entry.program_id,
+                    entry.last_deployed_slot,
+                    entry.bytes,
+                    entry.sha256
                 );
                 lock.entries.push(entry);
             }

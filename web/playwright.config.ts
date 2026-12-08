@@ -5,7 +5,9 @@ import { defineConfig, devices } from '@playwright/test';
  * once real evidence exists). Chromium is the preinstalled build; no browser download is ever attempted.
  */
 const PORT = Number(process.env.E2E_PORT ?? 3100);
-const executablePath = process.env.PLAYWRIGHT_CHROMIUM_PATH ?? '/opt/pw-browsers/chromium';
+import { existsSync } from 'node:fs';
+const pre = process.env.PLAYWRIGHT_CHROMIUM_PATH ?? '/opt/pw-browsers/chromium';
+const executablePath = existsSync(pre) ? pre : undefined; // CI installs its own chromium
 
 export default defineConfig({
   testDir: './e2e',

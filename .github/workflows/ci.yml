@@ -46,10 +46,11 @@ jobs:
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
       - name: fmt
         run: |
-          for d in crates/heddle-ix programs/heddle-guard harness; do (cd "$d" && cargo fmt --check); done
+          # guard + heddle-ix are frozen byte-for-byte: reformatting changes the SBF hash (line info), which is pinned to the devnet deployment
+          (cd harness && cargo fmt --check)
       - name: clippy
         run: |
-          for d in crates/heddle-ix programs/heddle-guard harness; do (cd "$d" && cargo clippy --all-targets -- -D warnings); done
+          (cd harness && cargo clippy --all-targets -- -D warnings)
       - name: heddle-ix unit tests
         run: cd crates/heddle-ix && cargo test
       - name: Build guard (SBF)
@@ -63,7 +64,7 @@ jobs:
           if [ -d evidence ]; then
             (cd harness && cargo run --release --bin run_scenarios)
             git diff --stat -- evidence || true
-            git diff --exit-code -- evidence || { echo "::error::evidence/ differs from regenerated output"; exit 1; }
+            git diff --exit-code -I'"heddle_commit"' -- evidence || { echo "::error::evidence/ differs from regenerated output"; exit 1; }
           else
             echo "no committed evidence/ yet; skipping diff"
           fi

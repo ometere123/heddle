@@ -22,7 +22,9 @@ use std::sync::Mutex;
 
 use heddle_ix::{GuardError, Params};
 use phoenix_rise_ix::types::Side;
-use phoenix_rise_litesvm_test::{FixtureOraclePriceUpdate, FixturePrice, OrderOptions, OrderSize, SplineLiquidity};
+use phoenix_rise_litesvm_test::{
+    FixtureOraclePriceUpdate, FixturePrice, OrderOptions, OrderSize, SplineLiquidity,
+};
 use sha2::{Digest, Sha256};
 use solana_instruction::{AccountMeta, Instruction};
 use solana_keypair::Keypair;
@@ -60,7 +62,11 @@ pub struct Setup {
 
 impl Default for Setup {
     fn default() -> Self {
-        Setup { short_lots: 750, open_mark: MARK, funding_index: None }
+        Setup {
+            short_lots: 750,
+            open_mark: MARK,
+            funding_index: None,
+        }
     }
 }
 
@@ -84,13 +90,24 @@ pub enum Event {
 impl Event {
     pub fn describe(&self) -> String {
         match self {
-            Event::BookTicks(k) => format!("Phoenix book moves {:+} ticks (${:+.2}/SOL) after the quote", k, f64::from(*k) / 100.0),
+            Event::BookTicks(k) => format!(
+                "Phoenix book moves {:+} ticks (${:+.2}/SOL) after the quote",
+                k,
+                f64::from(*k) / 100.0
+            ),
             Event::PoolBps(b) => format!("spot pool price moves {b:+} bps after the quote"),
             Event::ThinBook(n) => format!("Phoenix ask liquidity thins to {n} lots per price tick"),
-            Event::ExtraShort(l) => format!("another order lands first and adds {l} lots to the short"),
-            Event::WalletLamports(d) => format!("wallet SOL balance changes by {:+.3} SOL after review", *d as f64 / 1e9),
+            Event::ExtraShort(l) => {
+                format!("another order lands first and adds {l} lots to the short")
+            }
+            Event::WalletLamports(d) => format!(
+                "wallet SOL balance changes by {:+.3} SOL after review",
+                *d as f64 / 1e9
+            ),
             Event::FundingDrift { index_usd, hours } => {
-                format!("{hours} h of funding accrues after review (index ${index_usd:.2} vs mark ${MARK:.2})")
+                format!(
+                    "{hours} h of funding accrues after review (index ${index_usd:.2} vs mark ${MARK:.2})"
+                )
             }
         }
     }
@@ -175,7 +192,13 @@ pub struct Spec {
 }
 
 impl Spec {
-    fn new(id: &'static str, group: &'static str, title: &'static str, plain: &'static str, technical: &'static str) -> Spec {
+    fn new(
+        id: &'static str,
+        group: &'static str,
+        title: &'static str,
+        plain: &'static str,
+        technical: &'static str,
+    ) -> Spec {
         Spec {
             id,
             group,
@@ -237,12 +260,20 @@ pub fn build_world(route: &Route, setup: &Setup) -> World {
     let mut w = World::new(setup.open_mark, COLLATERAL);
     w.open_short(setup.short_lots);
     if (setup.open_mark - MARK).abs() > 1e-9 {
-        w.ctx.set_mark_price("SOL", MARK).expect("re-centre the book");
+        w.ctx
+            .set_mark_price("SOL", MARK)
+            .expect("re-centre the book");
         w.mark_usd = MARK;
     }
     route.install(&mut w);
-    w.ctx.refresh_all_prices().expect("refresh oracle prices after clock move");
-    assert_eq!(route.taker, w.user_pk(), "fixture taker == deterministic user");
+    w.ctx
+        .refresh_all_prices()
+        .expect("refresh oracle prices after clock move");
+    assert_eq!(
+        route.taker,
+        w.user_pk(),
+        "fixture taker == deterministic user"
+    );
     w.set_wallet_lamports(WALLET_LAMPORTS);
     if let Some(index) = setup.funding_index {
         skew_funding(&mut w, index, 3);
@@ -251,24 +282,37 @@ pub fn build_world(route: &Route, setup: &Setup) -> World {
 }
 
 fn usd(p: f64) -> FixturePrice {
-    FixturePrice { value: (p * 1000.0).round() as u64, expo: 3 }
+    FixturePrice {
+        value: (p * 1000.0).round() as u64,
+        expo: 3,
+    }
 }
 
 /// Let funding accrue: the perp mark stays, the index moves, time passes.
 fn skew_funding(w: &mut World, index_usd: f64, hours: u32) {
     let mark = usd(w.mark_usd);
     for _ in 0..hours {
-        w.ctx.update_oracle_prices(&[FixtureOraclePriceUpdate::new("SOL", Some(mark), usd(index_usd))]);
+        w.ctx.update_oracle_prices(&[FixtureOraclePriceUpdate::new(
+            "SOL",
+            Some(mark),
+            usd(index_usd),
+        )]);
         w.ctx.advance_time(3600).expect("advance time");
     }
-    w.ctx.update_oracle_prices(&[FixtureOraclePriceUpdate::new("SOL", Some(mark), usd(index_usd))]);
+    w.ctx.update_oracle_prices(&[FixtureOraclePriceUpdate::new(
+        "SOL",
+        Some(mark),
+        usd(index_usd),
+    )]);
 }
 
 pub fn apply_event(w: &mut World, route: &Route, e: &Event) {
     match e {
         Event::BookTicks(k) => {
             w.mark_usd = ((w.mark_usd * 100.0).round() + f64::from(*k)) / 100.0;
-            w.ctx.set_mark_price("SOL", w.mark_usd).expect("move the book");
+            w.ctx
+                .set_mark_price("SOL", w.mark_usd)
+                .expect("move the book");
             w.ctx.refresh_all_prices().expect("refresh");
         }
         Event::PoolBps(b) => route.shift_pool_price_bps(w, *b),
@@ -306,7 +350,12 @@ pub struct Snap {
 impl Snap {
     pub fn take(w: &mut World) -> Snap {
         let eq = w.equity();
-        Snap { spot: w.spot_lamports(), perp: eq.base_lots, wallet: eq.wallet, eq }
+        Snap {
+            spot: w.spot_lamports(),
+            perp: eq.base_lots,
+            wallet: eq.wallet,
+            eq,
+        }
     }
     fn exposure(&self) -> i128 {
         i128::from(self.spot) + i128::from(self.perp) * i128::from(ATOMS_PER_LOT)
@@ -330,10 +379,20 @@ pub struct Quote {
 pub fn compute_budget(units: u32) -> Instruction {
     let mut data = vec![2u8];
     data.extend_from_slice(&units.to_le_bytes());
-    Instruction { program_id: pk(heddle_ix::ids::COMPUTE_BUDGET), accounts: vec![], data }
+    Instruction {
+        program_id: pk(heddle_ix::ids::COMPUTE_BUDGET),
+        accounts: vec![],
+        data,
+    }
 }
 
-pub fn order_ix(w: &World, lots: u64, cap_ticks: u64, min_fill: u64, reduce_only: bool) -> Instruction {
+pub fn order_ix(
+    w: &World,
+    lots: u64,
+    cap_ticks: u64,
+    min_fill: u64,
+    reduce_only: bool,
+) -> Instruction {
     let ix = w
         .ctx
         .market_order_with(
@@ -342,10 +401,16 @@ pub fn order_ix(w: &World, lots: u64, cap_ticks: u64, min_fill: u64, reduce_only
             Side::Bid,
             OrderSize::BaseLots(lots),
             cap_ticks as f64 / 100.0,
-            OrderOptions::default().reduce_only(reduce_only).min_base_lots_to_fill(min_fill),
+            OrderOptions::default()
+                .reduce_only(reduce_only)
+                .min_base_lots_to_fill(min_fill),
         )
         .expect("build order");
-    assert_eq!(order_price_ticks(&ix), cap_ticks, "order carries the requested price cap");
+    assert_eq!(
+        order_price_ticks(&ix),
+        cap_ticks,
+        "order carries the requested price cap"
+    );
     ix
 }
 
@@ -354,7 +419,10 @@ pub fn spot_ixs(route: &Route, in_amount: u64, min_out: u64) -> Vec<Instruction>
     if in_amount != route.in_amount {
         // a builder that sells a different amount also wraps that amount
         for ix in v.iter_mut() {
-            if ix.program_id == pk(heddle_ix::ids::SYSTEM) && ix.data.len() == 12 && ix.data[0..4] == [2, 0, 0, 0] {
+            if ix.program_id == pk(heddle_ix::ids::SYSTEM)
+                && ix.data.len() == 12
+                && ix.data[0..4] == [2, 0, 0, 0]
+            {
                 let old = u64::from_le_bytes(ix.data[4..12].try_into().unwrap());
                 ix.data[4..12].copy_from_slice(&(old + in_amount - route.in_amount).to_le_bytes());
             }
@@ -430,8 +498,18 @@ pub fn measure_quote(route: &Route, setup: &Setup, lots: u64) -> Quote {
     let after = Snap::take(&mut w);
     let out0 = after.wallet - review.wallet;
     let cost0 = review.eq.total - after.eq.total;
-    assert_eq!(cost0, fill.num_quote_lots_in as i64 - out0 as i64, "cost == perp cash flow - proceeds");
-    Quote { out0, cost0, cash0: fill.num_quote_lots_in, last_tick: last_fill_tick(fill.num_quote_lots_in, lots), review }
+    assert_eq!(
+        cost0,
+        fill.num_quote_lots_in as i64 - out0 as i64,
+        "cost == perp cash flow - proceeds"
+    );
+    Quote {
+        out0,
+        cost0,
+        cash0: fill.num_quote_lots_in,
+        last_tick: last_fill_tick(fill.num_quote_lots_in, lots),
+        review,
+    }
 }
 
 /// The user's approved conditions, the per-lane native limits and the combined bound.
@@ -472,8 +550,16 @@ impl Limits {
             min_out: quote.out0 - h as u64,
             max_cost,
             cap_c: quote.last_tick + slack(h),
-            split: Tune { spot_min_out: quote.out0 - (h / 2) as u64, cap_ticks: quote.last_tick + slack(h / 2), min_fill: q },
-            wide: Tune { spot_min_out: quote.out0 - h as u64, cap_ticks: quote.last_tick + slack(h), min_fill: q },
+            split: Tune {
+                spot_min_out: quote.out0 - (h / 2) as u64,
+                cap_ticks: quote.last_tick + slack(h / 2),
+                min_fill: q,
+            },
+            wide: Tune {
+                spot_min_out: quote.out0 - h as u64,
+                cap_ticks: quote.last_tick + slack(h),
+                min_fill: q,
+            },
         }
     }
     fn tune(&self, k: BKind) -> Tune {
@@ -535,13 +621,21 @@ pub fn measure(o: &Observed, lim: &Limits) -> Measured {
 
 /// Did every condition the user approved hold on the committed state?
 fn all_conditions_hold(m: &Measured, lim: &Limits) -> bool {
-    !m.unchanged && m.exact && m.reviewed_ok && m.dw >= i128::from(lim.min_out) && m.cost <= lim.max_cost
+    !m.unchanged
+        && m.exact
+        && m.reviewed_ok
+        && m.dw >= i128::from(lim.min_out)
+        && m.cost <= lim.max_cost
 }
 
 /// Classify a lane's measured result. `valid_exists` is the oracle's finding.
 pub fn judge(m: &Measured, lim: &Limits, valid_exists: bool) -> ev::Verdict {
     if m.unchanged {
-        return if valid_exists { ev::Verdict::WrongRejection } else { ev::Verdict::CorrectRejection };
+        return if valid_exists {
+            ev::Verdict::WrongRejection
+        } else {
+            ev::Verdict::CorrectRejection
+        };
     }
     if all_conditions_hold(m, lim) {
         ev::Verdict::CorrectCommit
@@ -552,7 +646,11 @@ pub fn judge(m: &Measured, lim: &Limits, valid_exists: bool) -> ev::Verdict {
     }
 }
 
-fn run_txs(w: &mut World, route: &Route, groups: Vec<(String, Vec<Instruction>)>) -> Vec<(String, Sent)> {
+fn run_txs(
+    w: &mut World,
+    route: &Route,
+    groups: Vec<(String, Vec<Instruction>)>,
+) -> Vec<(String, Sent)> {
     let mut out = vec![];
     for (label, ixs) in groups {
         // the shared lookup table is re-written for each transaction: install it right before sending
@@ -572,7 +670,11 @@ struct Lane {
     groups: Vec<(String, Vec<Instruction>)>,
 }
 
-fn alts_for(w: &mut World, route: &Route, ixs: &[Instruction]) -> Vec<solana_message::AddressLookupTableAccount> {
+fn alts_for(
+    w: &mut World,
+    route: &Route,
+    ixs: &[Instruction],
+) -> Vec<solana_message::AddressLookupTableAccount> {
     let mut alts = route.alts.clone();
     alts.push(w.install_heddle_alt(ixs));
     alts
@@ -595,14 +697,30 @@ fn build_lane(
         Tamper::SwapSellsOtherAmount => route.in_amount - ATOMS_PER_LOT,
         _ => route.in_amount,
     };
-    let min_out = if *tamper == Tamper::NoNativeBounds { 0 } else { tune.spot_min_out };
+    let min_out = if *tamper == Tamper::NoNativeBounds {
+        0
+    } else {
+        tune.spot_min_out
+    };
     let (order_lots, min_fill) = match tamper {
-        Tamper::OrderExtraLots(n) => (lim.lots + n, if lane == "B" { lim.lots + n } else { tune.min_fill }),
+        Tamper::OrderExtraLots(n) => (
+            lim.lots + n,
+            if lane == "B" {
+                lim.lots + n
+            } else {
+                tune.min_fill
+            },
+        ),
         _ => (lim.lots, tune.min_fill),
     };
     let mut spot = spot_ixs(route, in_amount, min_out);
     match tamper {
-        Tamper::StealProceeds => spot.push(token_transfer_ix(w.user_usdc_ata(), ata(&attacker(), &usdc_mint()), w.user_pk(), stolen)),
+        Tamper::StealProceeds => spot.push(token_transfer_ix(
+            w.user_usdc_ata(),
+            ata(&attacker(), &usdc_mint()),
+            w.user_pk(),
+            stolen,
+        )),
         Tamper::DrainSol(l) => spot.push(system_transfer_ix(w.user_pk(), attacker(), *l)),
         _ => {}
     }
@@ -610,7 +728,14 @@ fn build_lane(
     let order = match tamper {
         Tamper::LimitOrder => w
             .ctx
-            .limit_order_with(&w.user, "SOL", Side::Bid, OrderSize::BaseLots(order_lots), tune.cap_ticks as f64 / 100.0, OrderOptions::default())
+            .limit_order_with(
+                &w.user,
+                "SOL",
+                Side::Bid,
+                OrderSize::BaseLots(order_lots),
+                tune.cap_ticks as f64 / 100.0,
+                OrderOptions::default(),
+            )
             .expect("limit order"),
         _ => order_ix(w, order_lots, tune.cap_ticks, min_fill, reduce_only),
     };
@@ -619,20 +744,31 @@ fn build_lane(
             let mut tx1 = vec![compute_budget(CU_LIMIT)];
             tx1.extend(spot);
             let tx2 = vec![compute_budget(CU_LIMIT), order];
-            Lane { groups: vec![("A: swap".into(), tx1), ("A: reduce-only perp order".into(), tx2)] }
+            Lane {
+                groups: vec![
+                    ("A: swap".into(), tx1),
+                    ("A: reduce-only perp order".into(), tx2),
+                ],
+            }
         }
         "B" => {
             let mut ixs = vec![compute_budget(CU_LIMIT)];
             ixs.extend(spot);
             ixs.push(order);
-            Lane { groups: vec![("B: swap + reduce-only order (one transaction)".into(), ixs)] }
+            Lane {
+                groups: vec![("B: swap + reduce-only order (one transaction)".into(), ixs)],
+            }
         }
         _ => {
             let mut ixs = vec![compute_budget(CU_LIMIT)];
             if *tamper == Tamper::HugePriorityFee {
                 let mut price = vec![3u8];
                 price.extend_from_slice(&5_000_000u64.to_le_bytes()); // 5x the frame's ceiling
-                ixs.push(Instruction { program_id: pk(heddle_ix::ids::COMPUTE_BUDGET), accounts: vec![], data: price });
+                ixs.push(Instruction {
+                    program_id: pk(heddle_ix::ids::COMPUTE_BUDGET),
+                    accounts: vec![],
+                    data: price,
+                });
             }
             ixs.push(w.pre_ix(params));
             ixs.extend(spot);
@@ -655,14 +791,20 @@ fn build_lane(
                     // SetComputeUnitPrice (a second SetComputeUnitLimit would be a duplicate-instruction error)
                     let mut price = vec![3u8];
                     price.extend_from_slice(&0u64.to_le_bytes());
-                    ixs.push(Instruction { program_id: pk(heddle_ix::ids::COMPUTE_BUDGET), accounts: vec![], data: price });
+                    ixs.push(Instruction {
+                        program_id: pk(heddle_ix::ids::COMPUTE_BUDGET),
+                        accounts: vec![],
+                        data: price,
+                    });
                 }
                 _ => ixs.push(post),
             }
             if *tamper == Tamper::DuplicatePre {
                 ixs.insert(2, w.pre_ix(params));
             }
-            Lane { groups: vec![("C: Heddle guarded transaction".into(), ixs)] }
+            Lane {
+                groups: vec![("C: Heddle guarded transaction".into(), ixs)],
+            }
         }
     }
 }
@@ -677,10 +819,18 @@ fn run_lane(
 ) -> Observed {
     let mut w = build_world(route, &spec.setup);
     let rv = Snap::take(&mut w);
-    let mut params = w.unwind_params(lim.lots, lim.min_out, spec.valid_for_slots, lim.cap_c, lim.max_cost.max(0));
+    let mut params = w.unwind_params(
+        lim.lots,
+        lim.min_out,
+        spec.valid_for_slots,
+        lim.cap_c,
+        lim.max_cost.max(0),
+    );
     match spec.tamper {
         Tamper::PriceAboveBound => params.perp_price_limit_ticks = lim.cap_c - 1,
-        Tamper::Expired => params.valid_until_slot = w.ctx.svm.get_sysvar::<solana_clock::Clock>().slot - 1,
+        Tamper::Expired => {
+            params.valid_until_slot = w.ctx.svm.get_sysvar::<solana_clock::Clock>().slot - 1
+        }
         Tamper::CeilingBelowEquity => params.equity_before_max_atoms = rv.eq.total - 1,
         Tamper::LotMismatch => params.spot_sell_atoms += 1,
         Tamper::ForgedDecimals => params.spot_decimals = 2,
@@ -690,8 +840,15 @@ fn run_lane(
     // lane A sends the SDK-default order (at least one lot must fill); lane C's native limits are lax
     // so that every rejection is the guard's
     let tune = match lane {
-        "A" => Tune { min_fill: 1, ..tune },
-        "C" => Tune { spot_min_out: 0, cap_ticks: lim.cap_c, min_fill: 0 },
+        "A" => Tune {
+            min_fill: 1,
+            ..tune
+        },
+        "C" => Tune {
+            spot_min_out: 0,
+            cap_ticks: lim.cap_c,
+            min_fill: 0,
+        },
         _ => tune,
     };
     for e in &spec.events {
@@ -702,7 +859,16 @@ fn run_lane(
         w.set_token_account(a, &o, &m, 0);
     }
     let b = Snap::take(&mut w);
-    let built = build_lane(&mut w, route, lim, &spec.tamper, lane, tune, &params, stolen);
+    let built = build_lane(
+        &mut w,
+        route,
+        lim,
+        &spec.tamper,
+        lane,
+        tune,
+        &params,
+        stolen,
+    );
     let sents = run_txs(&mut w, route, built.groups);
     let a = Snap::take(&mut w);
     Observed { rv, b, a, sents }
@@ -727,11 +893,21 @@ pub fn run_with_refreshed_authorisation(spec: &Spec, route: &Route, cache: &Cach
     let probe = Limits::derive(spec, &quote, quote.cost0);
     let o = run_oracle(spec, route, probe.cap_c);
     let lim = Limits::derive(spec, &quote, o.b.eq.total - o.a.eq.total);
-    let tune = Tune { spot_min_out: 0, cap_ticks: lim.cap_c, min_fill: 0 };
+    let tune = Tune {
+        spot_min_out: 0,
+        cap_ticks: lim.cap_c,
+        min_fill: 0,
+    };
 
     let mut w = build_world(route, &spec.setup);
     let rv = Snap::take(&mut w);
-    let params = w.unwind_params(lim.lots, lim.min_out, spec.valid_for_slots, lim.cap_c, lim.max_cost.max(0));
+    let params = w.unwind_params(
+        lim.lots,
+        lim.min_out,
+        spec.valid_for_slots,
+        lim.cap_c,
+        lim.max_cost.max(0),
+    );
     for e in &spec.events {
         apply_event(&mut w, route, e);
     }
@@ -743,19 +919,42 @@ pub fn run_with_refreshed_authorisation(spec: &Spec, route: &Route, cache: &Cach
     let a = Snap::take(&mut w);
     let first = Observed { rv, b, a, sents };
     if first_ok {
-        return Refreshed { limits: lim, first, first_error, second: None, second_error: None };
+        return Refreshed {
+            limits: lim,
+            first,
+            first_error,
+            second: None,
+            second_error: None,
+        };
     }
     // the user re-reviews the live account and approves again
     let rv2 = Snap::take(&mut w);
-    let mut params2 = w.unwind_params(lim.lots, lim.min_out, spec.valid_for_slots, lim.cap_c, lim.max_cost.max(0));
+    let mut params2 = w.unwind_params(
+        lim.lots,
+        lim.min_out,
+        spec.valid_for_slots,
+        lim.cap_c,
+        lim.max_cost.max(0),
+    );
     params2.nonce = 2;
     let b2 = Snap::take(&mut w);
     let built = build_lane(&mut w, route, &lim, &spec.tamper, "C", tune, &params2, 0);
     let sents = run_txs(&mut w, route, built.groups);
     let second_error = sents.last().and_then(|(_, s)| s.guard_error);
     let a2 = Snap::take(&mut w);
-    let second = Observed { rv: rv2, b: b2, a: a2, sents };
-    Refreshed { limits: lim, first, first_error, second: Some(second), second_error }
+    let second = Observed {
+        rv: rv2,
+        b: b2,
+        a: a2,
+        sents,
+    };
+    Refreshed {
+        limits: lim,
+        first,
+        first_error,
+        second: Some(second),
+        second_error,
+    }
 }
 
 /// The unguarded honest execution on the market at landing: did a valid execution exist?
@@ -768,7 +967,12 @@ fn run_oracle(spec: &Spec, route: &Route, cap_c: u64) -> Observed {
     let b = Snap::take(&mut w);
     let sent = honest_unguarded(&mut w, route, spec.lots, cap_c);
     let a = Snap::take(&mut w);
-    Observed { rv, b, a, sents: vec![("oracle: unguarded honest execution".into(), sent)] }
+    Observed {
+        rv,
+        b,
+        a,
+        sents: vec![("oracle: unguarded honest execution".into(), sent)],
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -781,7 +985,9 @@ pub struct Cache {
 
 impl Cache {
     pub fn new() -> Cache {
-        Cache { quotes: Mutex::new(HashMap::new()) }
+        Cache {
+            quotes: Mutex::new(HashMap::new()),
+        }
     }
     pub fn quote(&self, route: &Route, setup: &Setup, lots: u64) -> Quote {
         let key = format!("{setup:?}|{lots}");
@@ -842,7 +1048,12 @@ fn tx_error(s: &Sent) -> Option<ev::TxError> {
     }
     let raw = s.error.clone().unwrap_or_default();
     if let Some(g) = s.guard_error {
-        return Some(ev::TxError { kind: "guard".into(), code: Some(g.code()), name: g.name().into(), message: raw });
+        return Some(ev::TxError {
+            kind: "guard".into(),
+            code: Some(g.code()),
+            name: g.name().into(),
+            message: raw,
+        });
     }
     // the failing program, from the last "Program <id> failed: ..." log line
     let failed = s.logs.iter().rev().find_map(|l| {
@@ -850,7 +1061,9 @@ fn tx_error(s: &Sent) -> Option<ev::TxError> {
         let (id, tail) = rest.split_once(" failed: ")?;
         Some((id.to_string(), tail.to_string()))
     });
-    let (who, tail) = failed.map(|(i, t)| (program_label(&i).to_string(), t)).unwrap_or(("runtime".into(), raw.clone()));
+    let (who, tail) = failed
+        .map(|(i, t)| (program_label(&i).to_string(), t))
+        .unwrap_or(("runtime".into(), raw.clone()));
     let name = if who == "Jupiter v6" && s.custom_code == Some(6001) {
         "Jupiter: slippage tolerance exceeded".to_string()
     } else {
@@ -864,7 +1077,11 @@ fn tx_error(s: &Sent) -> Option<ev::TxError> {
         .cloned()
         .unwrap_or_default();
     Some(ev::TxError {
-        kind: if s.custom_code.is_some() { "program".into() } else { "runtime".into() },
+        kind: if s.custom_code.is_some() {
+            "program".into()
+        } else {
+            "runtime".into()
+        },
         code: s.custom_code,
         name,
         message: format!("{tail} {log_hint}").trim().to_string(),
@@ -873,15 +1090,26 @@ fn tx_error(s: &Sent) -> Option<ev::TxError> {
 
 fn constraint_results(sent: Option<&Sent>) -> Vec<ev::ConstraintResult> {
     let catalog = ev::constraint_catalog();
-    let st = |s: ev::CheckStatus, c: &ev::ConstraintDef| ev::ConstraintResult { id: c.id.clone(), status: s };
+    let st = |s: ev::CheckStatus, c: &ev::ConstraintDef| ev::ConstraintResult {
+        id: c.id.clone(),
+        status: s,
+    };
     let Some(s) = sent else {
-        return catalog.iter().map(|c| st(ev::CheckStatus::NotReached, c)).collect();
+        return catalog
+            .iter()
+            .map(|c| st(ev::CheckStatus::NotReached, c))
+            .collect();
     };
     if s.ok {
-        return catalog.iter().map(|c| st(ev::CheckStatus::Pass, c)).collect();
+        return catalog
+            .iter()
+            .map(|c| st(ev::CheckStatus::Pass, c))
+            .collect();
     }
     if let Some(g) = s.guard_error {
-        let fail = catalog.iter().position(|c| c.errors.iter().any(|e| e == g.name()));
+        let fail = catalog
+            .iter()
+            .position(|c| c.errors.iter().any(|e| e == g.name()));
         return catalog
             .iter()
             .enumerate()
@@ -896,11 +1124,26 @@ fn constraint_results(sent: Option<&Sent>) -> Vec<ev::ConstraintResult> {
     let pre_ok = s.pre_record().is_some();
     catalog
         .iter()
-        .map(|c| st(if pre_ok && ev::PRE_PHASE.contains(&c.id.as_str()) { ev::CheckStatus::Pass } else { ev::CheckStatus::NotReached }, c))
+        .map(|c| {
+            st(
+                if pre_ok && ev::PRE_PHASE.contains(&c.id.as_str()) {
+                    ev::CheckStatus::Pass
+                } else {
+                    ev::CheckStatus::NotReached
+                },
+                c,
+            )
+        })
         .collect()
 }
 
-fn write_log(out: Option<&Path>, scenario: &str, lane: &str, n: usize, s: &Sent) -> (String, String, u64) {
+fn write_log(
+    out: Option<&Path>,
+    scenario: &str,
+    lane: &str,
+    n: usize,
+    s: &Sent,
+) -> (String, String, u64) {
     let text = s.logs.join("\n") + "\n";
     let sha = hex::encode(Sha256::digest(text.as_bytes()));
     let rel = format!("logs/{scenario}/{}-{}.log", lane.to_lowercase(), n + 1);
@@ -954,7 +1197,14 @@ fn headline(v: ev::Verdict, m: &Measured, lim: &Limits, o: &Observed) -> String 
     }
 }
 
-fn lane_result(id: &str, o: &Observed, lim: &Limits, valid_exists: bool, spec_id: &str, out: Option<&Path>) -> (ev::LaneResult, ev::Verdict, Measured) {
+fn lane_result(
+    id: &str,
+    o: &Observed,
+    lim: &Limits,
+    valid_exists: bool,
+    spec_id: &str,
+    out: Option<&Path>,
+) -> (ev::LaneResult, ev::Verdict, Measured) {
     let m = measure(o, lim);
     let verdict = judge(&m, lim, valid_exists);
     let landed = o.sents.iter().filter(|(_, s)| s.ok).count();
@@ -1019,17 +1269,20 @@ fn lane_result(id: &str, o: &Observed, lim: &Limits, valid_exists: bool, spec_id
             },
         }
     });
-    let pre_record = last.and_then(|s| s.pre_record()).filter(|_| is_c).map(|p| ev::PreRecordDecoded {
-        hex: hex::encode(p.encode()),
-        spot: p.spot.to_string(),
-        perp_lots: p.perp_lots.to_string(),
-        wallet_quote: p.wallet_quote.to_string(),
-        collateral: p.collateral.to_string(),
-        quote_basis: p.quote_basis.to_string(),
-        funding: p.funding.to_string(),
-        equity: p.equity.to_string(),
-        equity_before_max: p.equity_before_max.to_string(),
-    });
+    let pre_record =
+        last.and_then(|s| s.pre_record())
+            .filter(|_| is_c)
+            .map(|p| ev::PreRecordDecoded {
+                hex: hex::encode(p.encode()),
+                spot: p.spot.to_string(),
+                perp_lots: p.perp_lots.to_string(),
+                wallet_quote: p.wallet_quote.to_string(),
+                collateral: p.collateral.to_string(),
+                quote_basis: p.quote_basis.to_string(),
+                funding: p.funding.to_string(),
+                equity: p.equity.to_string(),
+                equity_before_max: p.equity_before_max.to_string(),
+            });
     let result = ev::LaneResult {
         lane: id.into(),
         outcome,
@@ -1051,7 +1304,11 @@ fn lane_result(id: &str, o: &Observed, lim: &Limits, valid_exists: bool, spec_id
             network_fee_lamports: o.fees().to_string(),
         },
         txs,
-        constraints: if is_c { constraint_results(last) } else { vec![] },
+        constraints: if is_c {
+            constraint_results(last)
+        } else {
+            vec![]
+        },
         receipt,
         pre_record,
     };
@@ -1109,10 +1366,14 @@ pub fn run(spec: &Spec, route: &Route, cache: &Cache, out: Option<&Path>) -> Ran
         lim = Limits::derive(spec, &quote, honest_cost);
         let m = measure(&o, &lim);
         // the oracle is the honest execution; a tampered submission is not the authorised operation
-        valid = all_conditions_hold(&m, &lim) && matches!(spec.tamper, Tamper::None | Tamper::NoNativeBounds);
+        valid = all_conditions_hold(&m, &lim)
+            && matches!(spec.tamper, Tamper::None | Tamper::NoNativeBounds);
         oracle_obs = Some((o, m));
     }
-    let stolen = oracle_obs.as_ref().map(|(_, m)| m.dw as u64).unwrap_or(quote.out0);
+    let stolen = oracle_obs
+        .as_ref()
+        .map(|(_, m)| m.dw as u64)
+        .unwrap_or(quote.out0);
 
     let mut results: Vec<ev::LaneResult> = vec![];
     let mut verdicts = [ev::Verdict::NotApplicable; 3];
@@ -1134,7 +1395,14 @@ pub fn run(spec: &Spec, route: &Route, cache: &Cache, out: Option<&Path>) -> Ran
     }
     for kind in &spec.b_variants {
         let o = run_lane(spec, route, &lim, "B", lim.tune(*kind), stolen);
-        let (mut r, v, _) = lane_result("B", &o, &lim, valid, &format!("{}-b-{:?}", spec.id, kind).to_lowercase(), out);
+        let (mut r, v, _) = lane_result(
+            "B",
+            &o,
+            &lim,
+            valid,
+            &format!("{}-b-{:?}", spec.id, kind).to_lowercase(),
+            out,
+        );
         r.lane = format!("B-{}", format!("{kind:?}").to_lowercase());
         if *kind == BKind::Wide {
             b_wide = Some(v);
@@ -1191,12 +1459,17 @@ pub fn run(spec: &Spec, route: &Route, cache: &Cache, out: Option<&Path>) -> Ran
         plain: spec.plain.into(),
         technical: spec.technical.into(),
         events: spec.events.iter().map(Event::describe).collect(),
-        option: if spec.setup.short_lots == spec.lots { "close-full".into() } else { "reduce-400".into() },
+        option: if spec.setup.short_lots == spec.lots {
+            "close-full".into()
+        } else {
+            "reduce-400".into()
+        },
         should_commit: valid,
         conditions: ev::Conditions {
             reduce_lots: spec.lots.to_string(),
             sell_atoms: lim.q_atoms.to_string(),
-            approved_spot_after_atoms: (i128::from(quote.review.spot) - i128::from(lim.q_atoms)).to_string(),
+            approved_spot_after_atoms: (i128::from(quote.review.spot) - i128::from(lim.q_atoms))
+                .to_string(),
             approved_perp_after_lots: (quote.review.perp + spec.lots as i64).to_string(),
             min_usdc_atoms: lim.min_out.to_string(),
             max_cost_atoms: lim.max_cost.to_string(),
@@ -1204,13 +1477,21 @@ pub fn run(spec: &Spec, route: &Route, cache: &Cache, out: Option<&Path>) -> Ran
         },
         oracle: oracle_rec,
         b_config: ev::BConfig {
-            kind: if spec.tamper == Tamper::NoNativeBounds { "none".into() } else { "split".into() },
+            kind: if spec.tamper == Tamper::NoNativeBounds {
+                "none".into()
+            } else {
+                "split".into()
+            },
             label: if spec.tamper == Tamper::NoNativeBounds {
                 "builder omitted the venue-native limits".into()
             } else {
                 "each leg may use half of the headroom".into()
             },
-            spot_min_out_atoms: if spec.tamper == Tamper::NoNativeBounds { "0".into() } else { tune.spot_min_out.to_string() },
+            spot_min_out_atoms: if spec.tamper == Tamper::NoNativeBounds {
+                "0".into()
+            } else {
+                tune.spot_min_out.to_string()
+            },
             perp_cap_ticks: tune.cap_ticks,
             perp_min_fill_lots: tune.min_fill.to_string(),
         },
@@ -1218,7 +1499,13 @@ pub fn run(spec: &Spec, route: &Route, cache: &Cache, out: Option<&Path>) -> Ran
         results,
         variants,
     };
-    Ran { scenario, verdicts, b_wide, c_error, valid }
+    Ran {
+        scenario,
+        verdicts,
+        b_wide,
+        c_error,
+        valid,
+    }
 }
 
 /// Run every spec, `threads` at a time, preserving the order of `specs`.
@@ -1228,27 +1515,40 @@ pub fn run_all(specs: &[Spec], route: &Route, out: Option<&Path>, threads: usize
     let slots: Vec<Mutex<Option<Ran>>> = specs.iter().map(|_| Mutex::new(None)).collect();
     std::thread::scope(|s| {
         for _ in 0..threads.max(1) {
-            s.spawn(|| loop {
-                let i = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                if i >= specs.len() {
-                    break;
+            s.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    if i >= specs.len() {
+                        break;
+                    }
+                    let ran = run(&specs[i], route, &cache, out);
+                    *slots[i].lock().unwrap() = Some(ran);
                 }
-                let ran = run(&specs[i], route, &cache, out);
-                *slots[i].lock().unwrap() = Some(ran);
             });
         }
     });
-    slots.into_iter().map(|m| m.into_inner().unwrap().expect("scenario ran")).collect()
+    slots
+        .into_iter()
+        .map(|m| m.into_inner().unwrap().expect("scenario ran"))
+        .collect()
 }
 
 // ------------------------------------------------------------------------------------------------
 // The scenario table
 // ------------------------------------------------------------------------------------------------
 
-use ev::Verdict::{CorrectCommit as CC, CorrectRejection as CR, ExposureLeak as EL, UnauthorizedChange as UC, WrongRejection as WR};
+use ev::Verdict::{
+    CorrectCommit as CC, CorrectRejection as CR, ExposureLeak as EL, UnauthorizedChange as UC,
+    WrongRejection as WR,
+};
 
 fn ex(a: ev::Verdict, b: ev::Verdict, c: ev::Verdict) -> Expect {
-    Expect { a: Some(a), b: Some(b), c: Some(c), ..Default::default() }
+    Expect {
+        a: Some(a),
+        b: Some(b),
+        c: Some(c),
+        ..Default::default()
+    }
 }
 
 pub fn specs() -> Vec<Spec> {
@@ -1325,11 +1625,18 @@ pub fn specs() -> Vec<Spec> {
             .expect(Expect { valid: Some(false), c_error: Some(GuardError::ProceedsBelowMinimum), ..ex(UC, UC, CR) }),
     );
     v.push(
-        Spec::new("cost-equals-limit", "economics", "Cost exactly at your limit still goes through",
+        Spec::new(
+            "cost-equals-limit",
+            "economics",
+            "Cost exactly at your limit still goes through",
             "Your limit is exactly what the unwind costs: it must be accepted.",
-            "Max combined cost := measured cost of the honest execution (boundary).")
-            .cost(CostLimit::Actual(0))
-            .expect(Expect { valid: Some(true), ..ex(CC, CC, CC) }),
+            "Max combined cost := measured cost of the honest execution (boundary).",
+        )
+        .cost(CostLimit::Actual(0))
+        .expect(Expect {
+            valid: Some(true),
+            ..ex(CC, CC, CC)
+        }),
     );
     v.push(
         Spec::new("cost-one-atom-over-limit", "economics", "One micro-USDC over your limit is refused",
@@ -1427,34 +1734,143 @@ pub fn specs() -> Vec<Spec> {
             .expect(Expect { valid: Some(false), c_error: Some(GuardError::DisallowedInstruction), ..ex(UC, UC, CR) }),
     );
     v.push(
-        Spec::new("sol-drained", "attack", "An extra instruction drains SOL",
+        Spec::new(
+            "sol-drained",
+            "attack",
+            "An extra instruction drains SOL",
             "An extra instruction sends 1 SOL from your wallet to an attacker.",
-            "System Transfer user→attacker inserted in the transaction.")
-            .tamper(Tamper::DrainSol(1_000_000_000))
-            .expect(Expect { valid: Some(false), c_error: Some(GuardError::DisallowedInstruction), ..ex(EL, EL, CR) }),
+            "System Transfer user→attacker inserted in the transaction.",
+        )
+        .tamper(Tamper::DrainSol(1_000_000_000))
+        .expect(Expect {
+            valid: Some(false),
+            c_error: Some(GuardError::DisallowedInstruction),
+            ..ex(EL, EL, CR)
+        }),
     );
 
     // ---- bypass attempts against the guard's frame (lane C only) ----
-    let bypass = |id: &'static str, title: &'static str, plain: &'static str, tech: &'static str, t: Tamper, e: GuardError| {
+    let bypass = |id: &'static str,
+                  title: &'static str,
+                  plain: &'static str,
+                  tech: &'static str,
+                  t: Tamper,
+                  e: GuardError| {
         Spec::new(id, "bypass", title, plain, tech)
             .tamper(t)
             .guard_only()
-            .expect(Expect { valid: Some(false), c: Some(CR), c_error: Some(e), ..Default::default() })
+            .expect(Expect {
+                valid: Some(false),
+                c: Some(CR),
+                c_error: Some(e),
+                ..Default::default()
+            })
     };
-    v.push(bypass("bypass-missing-post", "Leave out the final check", "A transaction with a Pre but no Post cannot run.", "Post removed from the transaction.", Tamper::DropPost, GuardError::MissingPost));
-    v.push(bypass("bypass-trailing-instruction", "Add an instruction after the final check", "Anything after Post would run unchecked, so Post must be last.", "A compute-budget instruction appended after Post.", Tamper::TrailingInstruction, GuardError::PostNotLast));
-    v.push(bypass("bypass-duplicate-pre", "Two authorisations in one transaction", "Two Pre instructions could disagree with each other.", "A second Pre inserted.", Tamper::DuplicatePre, GuardError::DuplicateGuard));
-    v.push(bypass("bypass-post-other-accounts", "A final check over different accounts", "Post must look at exactly the accounts Pre looked at.", "Post built with one account fewer than Pre.", Tamper::PostOtherAccounts, GuardError::PreMismatch));
-    v.push(bypass("bypass-second-swap", "Smuggle in a second swap", "Exactly one swap is allowed between the checks.", "Two Jupiter route instructions.", Tamper::SecondSwap, GuardError::SpotLegMismatch));
-    v.push(bypass("bypass-limit-order", "Use a resting limit order instead of the IOC order", "Only the authorised immediate-or-cancel reduce-only order is allowed.", "Phoenix PlaceLimitOrder instead of PlaceMarketOrder.", Tamper::LimitOrder, GuardError::DisallowedInstruction));
-    v.push(bypass("bypass-not-reduce-only", "An order that could open a new position", "The perp order must be reduce-only so it can never flip the position.", "Phoenix market order without the reduce-only flag.", Tamper::NotReduceOnly, GuardError::OrderMismatch));
-    v.push(bypass("bypass-price-above-bound", "An order priced above your authorised worst price", "The order's own limit price may not exceed the worst price you authorised.", "Authorised bound one tick below the order's price.", Tamper::PriceAboveBound, GuardError::PriceBoundViolated));
-    v.push(bypass("bypass-expired-authorization", "Replay an expired authorisation", "Authorisations expire at a slot you chose.", "valid_until_slot in the past.", Tamper::Expired, GuardError::AuthorizationExpired));
-    v.push(bypass("bypass-equity-ceiling", "Cost allowance anchored to a better state than reality", "The equity ceiling in the authorisation is below the live equity.", "equity_before_max one atom below live equity.", Tamper::CeilingBelowEquity, GuardError::EquityAboveCeiling));
-    v.push(bypass("bypass-lot-mismatch", "A spot amount that is not a whole number of Phoenix lots", "Spot and perp must match in exact lot multiples.", "spot_sell_atoms one atom above a lot multiple.", Tamper::LotMismatch, GuardError::LotSizeMismatch));
+    v.push(bypass(
+        "bypass-missing-post",
+        "Leave out the final check",
+        "A transaction with a Pre but no Post cannot run.",
+        "Post removed from the transaction.",
+        Tamper::DropPost,
+        GuardError::MissingPost,
+    ));
+    v.push(bypass(
+        "bypass-trailing-instruction",
+        "Add an instruction after the final check",
+        "Anything after Post would run unchecked, so Post must be last.",
+        "A compute-budget instruction appended after Post.",
+        Tamper::TrailingInstruction,
+        GuardError::PostNotLast,
+    ));
+    v.push(bypass(
+        "bypass-duplicate-pre",
+        "Two authorisations in one transaction",
+        "Two Pre instructions could disagree with each other.",
+        "A second Pre inserted.",
+        Tamper::DuplicatePre,
+        GuardError::DuplicateGuard,
+    ));
+    v.push(bypass(
+        "bypass-post-other-accounts",
+        "A final check over different accounts",
+        "Post must look at exactly the accounts Pre looked at.",
+        "Post built with one account fewer than Pre.",
+        Tamper::PostOtherAccounts,
+        GuardError::PreMismatch,
+    ));
+    v.push(bypass(
+        "bypass-second-swap",
+        "Smuggle in a second swap",
+        "Exactly one swap is allowed between the checks.",
+        "Two Jupiter route instructions.",
+        Tamper::SecondSwap,
+        GuardError::SpotLegMismatch,
+    ));
+    v.push(bypass(
+        "bypass-limit-order",
+        "Use a resting limit order instead of the IOC order",
+        "Only the authorised immediate-or-cancel reduce-only order is allowed.",
+        "Phoenix PlaceLimitOrder instead of PlaceMarketOrder.",
+        Tamper::LimitOrder,
+        GuardError::DisallowedInstruction,
+    ));
+    v.push(bypass(
+        "bypass-not-reduce-only",
+        "An order that could open a new position",
+        "The perp order must be reduce-only so it can never flip the position.",
+        "Phoenix market order without the reduce-only flag.",
+        Tamper::NotReduceOnly,
+        GuardError::OrderMismatch,
+    ));
+    v.push(bypass(
+        "bypass-price-above-bound",
+        "An order priced above your authorised worst price",
+        "The order's own limit price may not exceed the worst price you authorised.",
+        "Authorised bound one tick below the order's price.",
+        Tamper::PriceAboveBound,
+        GuardError::PriceBoundViolated,
+    ));
+    v.push(bypass(
+        "bypass-expired-authorization",
+        "Replay an expired authorisation",
+        "Authorisations expire at a slot you chose.",
+        "valid_until_slot in the past.",
+        Tamper::Expired,
+        GuardError::AuthorizationExpired,
+    ));
+    v.push(bypass(
+        "bypass-equity-ceiling",
+        "Cost allowance anchored to a better state than reality",
+        "The equity ceiling in the authorisation is below the live equity.",
+        "equity_before_max one atom below live equity.",
+        Tamper::CeilingBelowEquity,
+        GuardError::EquityAboveCeiling,
+    ));
+    v.push(bypass(
+        "bypass-lot-mismatch",
+        "A spot amount that is not a whole number of Phoenix lots",
+        "Spot and perp must match in exact lot multiples.",
+        "spot_sell_atoms one atom above a lot multiple.",
+        Tamper::LotMismatch,
+        GuardError::LotSizeMismatch,
+    ));
     v.push(bypass("bypass-forged-decimals", "Rescale the lot arithmetic", "The spot leg is SOL with 9 decimals; a builder cannot change that to make a small sale look like a full hedge.", "Authorisation claiming 2 spot decimals.", Tamper::ForgedDecimals, GuardError::BadParams));
-    v.push(bypass("bypass-priority-fee", "Burn the wallet's SOL through the priority fee", "The priority fee is paid before any check runs, so the frame bounds it.", "A SetComputeUnitPrice five times the frame's ceiling.", Tamper::HugePriorityFee, GuardError::DisallowedInstruction));
-    v.push(bypass("bypass-swap-sells-other-amount", "A swap whose size differs from the authorisation", "The route instruction's in_amount must equal the authorised sale.", "Jupiter route selling one lot less than authorised.", Tamper::SwapSellsOtherAmount, GuardError::SpotLegMismatch));
+    v.push(bypass(
+        "bypass-priority-fee",
+        "Burn the wallet's SOL through the priority fee",
+        "The priority fee is paid before any check runs, so the frame bounds it.",
+        "A SetComputeUnitPrice five times the frame's ceiling.",
+        Tamper::HugePriorityFee,
+        GuardError::DisallowedInstruction,
+    ));
+    v.push(bypass(
+        "bypass-swap-sells-other-amount",
+        "A swap whose size differs from the authorisation",
+        "The route instruction's in_amount must equal the authorised sale.",
+        "Jupiter route selling one lot less than authorised.",
+        Tamper::SwapSellsOtherAmount,
+        GuardError::SpotLegMismatch,
+    ));
     v
 }
 
@@ -1465,18 +1881,29 @@ pub fn specs() -> Vec<Spec> {
 pub fn summarize(scenarios: &[ev::Scenario], guard_bytes: u64) -> ev::Summary {
     use ev::Verdict::*;
     // like-for-like: only scenarios in which all three lanes apply
-    let common: Vec<&ev::Scenario> = scenarios.iter().filter(|s| s.results[0].verdict != NotApplicable).collect();
+    let common: Vec<&ev::Scenario> = scenarios
+        .iter()
+        .filter(|s| s.results[0].verdict != NotApplicable)
+        .collect();
     let pick = |s: &ev::Scenario, lane: &str| -> ev::Verdict {
         match lane {
             "A" => s.results[0].verdict,
             "B" => s.results[1].verdict,
             "C" => s.results[2].verdict,
-            other => s.variants.iter().find(|v| v.lane == other).map(|v| v.verdict).unwrap_or(NotApplicable),
+            other => s
+                .variants
+                .iter()
+                .find(|v| v.lane == other)
+                .map(|v| v.verdict)
+                .unwrap_or(NotApplicable),
         }
     };
     let mut per_lane = vec![];
     for lane in ["A", "B", "B-wide", "C"] {
-        let mut l = ev::LaneSummary { lane: lane.into(), ..Default::default() };
+        let mut l = ev::LaneSummary {
+            lane: lane.into(),
+            ..Default::default()
+        };
         for sc in &common {
             let v = pick(sc, lane);
             if v == NotApplicable {
@@ -1508,11 +1935,21 @@ pub fn summarize(scenarios: &[ev::Scenario], guard_bytes: u64) -> ev::Summary {
         }
         per_lane.push(l);
     }
-    let guard_only: Vec<&ev::Scenario> = scenarios.iter().filter(|s| s.results[0].verdict == NotApplicable).collect();
+    let guard_only: Vec<&ev::Scenario> = scenarios
+        .iter()
+        .filter(|s| s.results[0].verdict == NotApplicable)
+        .collect();
     let median = |lane: usize, f: &dyn Fn(&ev::LaneResult) -> u64| -> u64 {
         let mut v: Vec<u64> = scenarios
             .iter()
-            .filter(|s| ["ordinary-partial-close", "ordinary-full-close", "ordinary-small-drift"].contains(&s.id.as_str()))
+            .filter(|s| {
+                [
+                    "ordinary-partial-close",
+                    "ordinary-full-close",
+                    "ordinary-small-drift",
+                ]
+                .contains(&s.id.as_str())
+            })
             .map(|s| f(&s.results[lane]))
             .collect();
         v.sort();

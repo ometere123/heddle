@@ -23,13 +23,34 @@ pub struct Spec {
 
 /// Every protocol program any proof executes. `heddle_guard` is ours and is built locally.
 pub const SPECS: &[Spec] = &[
-    Spec { name: "phoenix_eternal", id: "EtrnLzgbS7nMMy5fbD42kXiUzGg8XQzJ972Xtk1cjWih" },
-    Spec { name: "phoenix_ember", id: "EMBERpYNE6ehWmXymZZS2skiFmCa9V5dp14e1iduM5qy" },
-    Spec { name: "phoenix_hawkeye", id: "RiSeVw3ZjNfsaXPRb4mgaqYaEEt41pNNJoDvVh7pgQj" },
-    Spec { name: "phoenix_flight", id: "" }, // filled from phoenix_rise_ix constants at runtime
-    Spec { name: "phoenix_flicker", id: "" },
-    Spec { name: "jupiter_v6", id: "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4" },
-    Spec { name: "orca_whirlpool", id: "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc" },
+    Spec {
+        name: "phoenix_eternal",
+        id: "EtrnLzgbS7nMMy5fbD42kXiUzGg8XQzJ972Xtk1cjWih",
+    },
+    Spec {
+        name: "phoenix_ember",
+        id: "EMBERpYNE6ehWmXymZZS2skiFmCa9V5dp14e1iduM5qy",
+    },
+    Spec {
+        name: "phoenix_hawkeye",
+        id: "RiSeVw3ZjNfsaXPRb4mgaqYaEEt41pNNJoDvVh7pgQj",
+    },
+    Spec {
+        name: "phoenix_flight",
+        id: "",
+    }, // filled from phoenix_rise_ix constants at runtime
+    Spec {
+        name: "phoenix_flicker",
+        id: "",
+    },
+    Spec {
+        name: "jupiter_v6",
+        id: "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4",
+    },
+    Spec {
+        name: "orca_whirlpool",
+        id: "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc",
+    },
 ];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

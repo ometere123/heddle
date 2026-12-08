@@ -5,23 +5,30 @@
 //! Format: docs/SANDBOX.md. Every number in golden.json was measured by executing the real protocol
 //! binaries in LiteSVM through the harness.
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use heddle_harness::jupiter::Route;
 use heddle_harness::programs::repo_root;
 use heddle_harness::sandbox::*;
 use heddle_harness::scenarios::{self as sc, Setup};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 fn write(p: &std::path::Path, v: &Value) {
     std::fs::create_dir_all(p.parent().unwrap()).unwrap();
     std::fs::write(p, serde_json::to_vec(v).unwrap()).unwrap();
-    eprintln!("wrote {} ({} bytes)", p.display(), std::fs::metadata(p).unwrap().len());
+    eprintln!(
+        "wrote {} ({} bytes)",
+        p.display(),
+        std::fs::metadata(p).unwrap().len()
+    );
 }
 
 fn main() {
-    let out: PathBuf = std::env::args().nth(1).map(PathBuf::from).unwrap_or_else(|| repo_root().join("sandbox"));
+    let out: PathBuf = std::env::args()
+        .nth(1)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| repo_root().join("sandbox"));
     let route = Route::load();
     let ex = export_world(&route);
     write(&out.join("world.json"), &ex.world);
@@ -34,9 +41,21 @@ fn main() {
     for c in &conds {
         let j = export_condition(&route, &base, &base_clock, c);
         if c.id == "none" {
-            assert!(j["accounts"].as_array().unwrap().is_empty() && j["clock"].is_null(), "base build is deterministic");
+            assert!(
+                j["accounts"].as_array().unwrap().is_empty() && j["clock"].is_null(),
+                "base build is deterministic"
+            );
         }
-        eprintln!("condition {:<22} {} changed accounts, clock {}", c.id, j["accounts"].as_array().unwrap().len(), if j["clock"].is_null() { "unchanged" } else { "CHANGED" });
+        eprintln!(
+            "condition {:<22} {} changed accounts, clock {}",
+            c.id,
+            j["accounts"].as_array().unwrap().len(),
+            if j["clock"].is_null() {
+                "unchanged"
+            } else {
+                "CHANGED"
+            }
+        );
         write(&out.join("conditions").join(format!("{}.json", c.id)), &j);
     }
     drop(base_w);
@@ -55,11 +74,15 @@ fn main() {
     let results: Mutex<Vec<(usize, Value)>> = Mutex::new(vec![]);
     std::thread::scope(|s| {
         for _ in 0..4 {
-            s.spawn(|| loop {
-                let i = next.fetch_add(1, Ordering::SeqCst);
-                let Some((q, ci, ls)) = jobs.get(i) else { break };
-                let v = golden_case(&route, &ex.review, q, &conds[*ci], *ls);
-                results.lock().unwrap().push((i, v));
+            s.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, Ordering::SeqCst);
+                    let Some((q, ci, ls)) = jobs.get(i) else {
+                        break;
+                    };
+                    let v = golden_case(&route, &ex.review, q, &conds[*ci], *ls);
+                    results.lock().unwrap().push((i, v));
+                }
             });
         }
     });

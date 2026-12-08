@@ -446,21 +446,51 @@ pub fn constraint_catalog() -> Vec<ConstraintDef> {
         d(
             "accounts",
             "Every account is the authorised one: your signer, wSOL/USDC accounts, Phoenix trader and market, program ids",
-            &["BadParams", "WrongAccount", "MissingSigner", "AssetNotFound"],
+            &[
+                "BadParams",
+                "WrongAccount",
+                "MissingSigner",
+                "AssetNotFound",
+            ],
         ),
         d(
             "shape",
             "Transaction shape: exactly one Pre and one Post (last), top-level, only allow-listed programs",
-            &["BadInstruction", "NotTopLevel", "MissingPost", "PostNotLast", "PreMismatch", "DisallowedInstruction", "DuplicateGuard"],
+            &[
+                "BadInstruction",
+                "NotTopLevel",
+                "MissingPost",
+                "PostNotLast",
+                "PreMismatch",
+                "DisallowedInstruction",
+                "DuplicateGuard",
+            ],
         ),
         d(
             "legs",
             "The legs are the authorised ones: one Jupiter route over your accounts; one reduce-only IOC Phoenix order (right market, side, size, price bound)",
-            &["SpotLegMismatch", "MissingPhoenixOrder", "OrderMismatch", "PriceBoundViolated"],
+            &[
+                "SpotLegMismatch",
+                "MissingPhoenixOrder",
+                "OrderMismatch",
+                "PriceBoundViolated",
+            ],
         ),
-        d("fresh", "Authorisation has not expired", &["AuthorizationExpired"]),
-        d("lot_size", "Quantity is a whole number of Phoenix lots", &["LotSizeMismatch"]),
-        d("direction", "Perp position moves toward zero and never through it", &["DirectionViolation"]),
+        d(
+            "fresh",
+            "Authorisation has not expired",
+            &["AuthorizationExpired"],
+        ),
+        d(
+            "lot_size",
+            "Quantity is a whole number of Phoenix lots",
+            &["LotSizeMismatch"],
+        ),
+        d(
+            "direction",
+            "Perp position moves toward zero and never through it",
+            &["DirectionViolation"],
+        ),
         d(
             "unchanged",
             "On-chain state still equals what you reviewed (spot, perp, wallet USDC)",
@@ -469,20 +499,54 @@ pub fn constraint_catalog() -> Vec<ConstraintDef> {
         d(
             "eligible",
             "The Phoenix account is inside the supported accounting model, and wallet USDC and Phoenix collateral are provably the same dollars",
-            &["UnsupportedAccount", "QuoteMappingMismatch", "HawkeyeFailure"],
+            &[
+                "UnsupportedAccount",
+                "QuoteMappingMismatch",
+                "HawkeyeFailure",
+            ],
         ),
         d(
             "ceiling",
             "The account is not better off than when you reviewed it (the cost allowance cannot silently widen)",
             &["EquityAboveCeiling"],
         ),
-        d("spot_delta", "Spot changed by exactly the authorised amount", &["SpotDeltaMismatch"]),
-        d("perp_delta", "Perp changed by exactly the authorised lots", &["PerpDeltaMismatch"]),
-        d("exposure", "Net exposure E = S + P is unchanged (aggregate check)", &["ExposureInvariantViolated", "Overflow"]),
-        d("proceeds", "USDC received is at least the authorised minimum", &["ProceedsBelowMinimum"]),
-        d("cost", "Combined unwind cost (spread + fees actually paid) is within your limit", &["CostBoundViolated"]),
+        d(
+            "spot_delta",
+            "Spot changed by exactly the authorised amount",
+            &["SpotDeltaMismatch"],
+        ),
+        d(
+            "perp_delta",
+            "Perp changed by exactly the authorised lots",
+            &["PerpDeltaMismatch"],
+        ),
+        d(
+            "exposure",
+            "Net exposure E = S + P is unchanged (aggregate check)",
+            &["ExposureInvariantViolated", "Overflow"],
+        ),
+        d(
+            "proceeds",
+            "USDC received is at least the authorised minimum",
+            &["ProceedsBelowMinimum"],
+        ),
+        d(
+            "cost",
+            "Combined unwind cost (spread + fees actually paid) is within your limit",
+            &["CostBoundViolated"],
+        ),
     ]
 }
 
 /// Constraint ids evaluated by `Pre`, in order. Everything else is evaluated by `Post`.
-pub const PRE_PHASE: &[&str] = &["accounts", "shape", "legs", "fresh", "lot_size", "direction", "unchanged", "eligible", "ceiling"];
+pub const PRE_PHASE: &[&str] = &[
+    "accounts",
+    "shape",
+    "legs",
+    "fresh",
+    "lot_size",
+    "direction",
+    "unchanged",
+    "eligible",
+    "ceiling",
+];

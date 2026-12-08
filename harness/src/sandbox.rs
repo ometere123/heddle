@@ -4,9 +4,11 @@
 use std::collections::BTreeMap;
 
 use base64::Engine;
-use heddle_ix::{ids, Params, Receipt, PreRecord, IX_POST, IX_PRE, OP_UNWIND, PARAMS_VERSION, SPOT_NATIVE_SOL};
+use heddle_ix::{
+    IX_POST, IX_PRE, OP_UNWIND, PARAMS_VERSION, Params, PreRecord, Receipt, SPOT_NATIVE_SOL, ids,
+};
 use litesvm::LiteSVM;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use solana_account::Account;
 use solana_instruction::{AccountMeta, Instruction};
@@ -17,7 +19,7 @@ use solana_signer::Signer;
 
 use crate::jupiter::Route;
 use crate::programs::{read_lock, require_so};
-use crate::scenarios::{self as sc, Event, Setup, Snap, CU_LIMIT, HEADROOM, TICK_ATOMS_PER_LOT};
+use crate::scenarios::{self as sc, CU_LIMIT, Event, HEADROOM, Setup, Snap, TICK_ATOMS_PER_LOT};
 use crate::world::*;
 
 pub const LOTS: [u64; 2] = [200, 400];
@@ -30,7 +32,9 @@ fn b64(b: &[u8]) -> String {
     base64::engine::general_purpose::STANDARD.encode(b)
 }
 fn unb64(s: &str) -> Vec<u8> {
-    base64::engine::general_purpose::STANDARD.decode(s).expect("base64")
+    base64::engine::general_purpose::STANDARD
+        .decode(s)
+        .expect("base64")
 }
 fn sha(b: &[u8]) -> String {
     hex::encode(Sha256::digest(b))
@@ -39,7 +43,10 @@ fn pks(v: &Value) -> Pubkey {
     pk(v.as_str().expect("string pubkey"))
 }
 fn u64s(v: &Value) -> u64 {
-    v.as_str().map(|s| s.parse().unwrap()).or_else(|| v.as_u64()).expect("u64")
+    v.as_str()
+        .map(|s| s.parse().unwrap())
+        .or_else(|| v.as_u64())
+        .expect("u64")
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -71,16 +78,76 @@ pub struct Condition {
 }
 
 pub fn conditions() -> Vec<Condition> {
-    let c = |id, title, plain, events, params| Condition { id, title, plain, events, params };
+    let c = |id, title, plain, events, params| Condition {
+        id,
+        title,
+        plain,
+        events,
+        params,
+    };
     vec![
-        c("none", "Market as quoted", "Nothing moves between review and landing.", vec![], json!({})),
-        c("thin-book", "Thin perp book (partial fill)", "Phoenix ask liquidity thins to 30 lots per tick: the IOC order can fill only part.", vec![Event::ThinBook(30)], json!({"baseLotsPerTick": 30})),
-        c("no-perp-liquidity", "No perp liquidity at your price", "The Phoenix book moves +10 ticks ($0.10) above every price cap: the order finds nobody to trade with.", vec![Event::BookTicks(10)], json!({"bookTicks": 10})),
-        c("pool-shift-adverse", "Spot pool moves against you", "The spot pool price falls 12 bps after the quote.", vec![Event::PoolBps(-12)], json!({"poolBps": -12})),
-        c("pool-shift-favourable", "Spot pool moves in your favour", "The spot pool price rises 12 bps after the quote.", vec![Event::PoolBps(12)], json!({"poolBps": 12})),
-        c("funding-adverse", "Funding moves against you", "1 h of funding accrues against the short (index $62.50 vs mark $59.58).", vec![Event::FundingDrift { index_usd: 62.5, hours: 1 }], json!({"indexUsd": 62.5, "hours": 1})),
-        c("funding-favourable", "Funding moves in your favour", "1 h of funding accrues in favour of the short (index $56.60 vs mark $59.58).", vec![Event::FundingDrift { index_usd: 56.6, hours: 1 }], json!({"indexUsd": 56.6, "hours": 1})),
-        c("extra-position", "Your position changed after review", "Another order lands first and adds 150 lots to the short (750 -> 900). The harness has no event that yields UnsupportedAccount; this one yields StalePerpState.", vec![Event::ExtraShort(150)], json!({"extraShortLots": 150})),
+        c(
+            "none",
+            "Market as quoted",
+            "Nothing moves between review and landing.",
+            vec![],
+            json!({}),
+        ),
+        c(
+            "thin-book",
+            "Thin perp book (partial fill)",
+            "Phoenix ask liquidity thins to 30 lots per tick: the IOC order can fill only part.",
+            vec![Event::ThinBook(30)],
+            json!({"baseLotsPerTick": 30}),
+        ),
+        c(
+            "no-perp-liquidity",
+            "No perp liquidity at your price",
+            "The Phoenix book moves +10 ticks ($0.10) above every price cap: the order finds nobody to trade with.",
+            vec![Event::BookTicks(10)],
+            json!({"bookTicks": 10}),
+        ),
+        c(
+            "pool-shift-adverse",
+            "Spot pool moves against you",
+            "The spot pool price falls 12 bps after the quote.",
+            vec![Event::PoolBps(-12)],
+            json!({"poolBps": -12}),
+        ),
+        c(
+            "pool-shift-favourable",
+            "Spot pool moves in your favour",
+            "The spot pool price rises 12 bps after the quote.",
+            vec![Event::PoolBps(12)],
+            json!({"poolBps": 12}),
+        ),
+        c(
+            "funding-adverse",
+            "Funding moves against you",
+            "1 h of funding accrues against the short (index $62.50 vs mark $59.58).",
+            vec![Event::FundingDrift {
+                index_usd: 62.5,
+                hours: 1,
+            }],
+            json!({"indexUsd": 62.5, "hours": 1}),
+        ),
+        c(
+            "funding-favourable",
+            "Funding moves in your favour",
+            "1 h of funding accrues in favour of the short (index $56.60 vs mark $59.58).",
+            vec![Event::FundingDrift {
+                index_usd: 56.6,
+                hours: 1,
+            }],
+            json!({"indexUsd": 56.6, "hours": 1}),
+        ),
+        c(
+            "extra-position",
+            "Your position changed after review",
+            "Another order lands first and adds 150 lots to the short (750 -> 900). The harness has no event that yields UnsupportedAccount; this one yields StalePerpState.",
+            vec![Event::ExtraShort(150)],
+            json!({"extraShortLots": 150}),
+        ),
     ]
 }
 
@@ -114,15 +181,28 @@ pub fn measure_quote_lots(route: &Route, lots: u64) -> QuoteL {
     let after = Snap::take(&mut w);
     let out0 = after.wallet - review.wallet;
     let cost0 = review.eq.total - after.eq.total;
-    QuoteL { lots, out0, cost0, last_tick: sc::last_fill_tick(fill.num_quote_lots_in, lots) }
+    QuoteL {
+        lots,
+        out0,
+        cost0,
+        last_tick: sc::last_fill_tick(fill.num_quote_lots_in, lots),
+    }
 }
 
 /// The limit values of a set, derived from the quote. Returns (min_out, max_cost, cap_ticks).
 fn limits(q: &QuoteL, ls: LimitSet) -> (u64, i64, u64) {
     let slack = (HEADROOM as u64) / (TICK_ATOMS_PER_LOT * q.lots);
     let cap = q.last_tick + slack;
-    let min_out = if ls == LimitSet::TightMinOut { q.out0 + 1 } else { q.out0 - HEADROOM as u64 };
-    let max_cost = if ls == LimitSet::TightMaxCost { q.cost0 - 1 } else { q.cost0 + HEADROOM };
+    let min_out = if ls == LimitSet::TightMinOut {
+        q.out0 + 1
+    } else {
+        q.out0 - HEADROOM as u64
+    };
+    let max_cost = if ls == LimitSet::TightMaxCost {
+        q.cost0 - 1
+    } else {
+        q.cost0 + HEADROOM
+    };
     (min_out, max_cost, cap)
 }
 
@@ -151,8 +231,17 @@ pub fn build_params(r: &Review, q: &QuoteL, ls: LimitSet) -> Params {
         atb_count: r.atb_count,
         max_basis_bps: 0,
         nonce: 1,
-        valid_until_slot: if ls == LimitSet::Expired { r.slot - 1 } else { r.slot + VALID_FOR_SLOTS },
-        expected_spot_before: r.spot_before_post_fee + if ls == LimitSet::StaleSpot { 1_000_000 } else { 0 },
+        valid_until_slot: if ls == LimitSet::Expired {
+            r.slot - 1
+        } else {
+            r.slot + VALID_FOR_SLOTS
+        },
+        expected_spot_before: r.spot_before_post_fee
+            + if ls == LimitSet::StaleSpot {
+                1_000_000
+            } else {
+                0
+            },
         expected_perp_before: r.perp_lots,
         expected_quote_before: r.quote_before,
         spot_sell_atoms: q.lots * ATOMS_PER_LOT,
@@ -217,7 +306,11 @@ fn ix_from_json(v: &Value) -> Instruction {
             .as_array()
             .unwrap()
             .iter()
-            .map(|m| AccountMeta { pubkey: pks(&m["pubkey"]), is_signer: m["isSigner"].as_bool().unwrap(), is_writable: m["isWritable"].as_bool().unwrap() })
+            .map(|m| AccountMeta {
+                pubkey: pks(&m["pubkey"]),
+                is_signer: m["isSigner"].as_bool().unwrap(),
+                is_writable: m["isWritable"].as_bool().unwrap(),
+            })
             .collect(),
         data: unb64(v["dataBase64"].as_str().unwrap()),
     }
@@ -240,8 +333,11 @@ pub fn state_accounts(svm: &LiteSVM) -> BTreeMap<String, Account> {
     let airdrop = svm.airdrop_pubkey();
     let mut out = BTreeMap::new();
     for k in svm.accounts_db().inner.keys() {
-        let Some(a) = svm.get_account(k) else { continue };
-        let is_programdata = a.owner == pk(LOADER_V3) && a.data.len() >= 4 && a.data[0..4] == [3, 0, 0, 0];
+        let Some(a) = svm.get_account(k) else {
+            continue;
+        };
+        let is_programdata =
+            a.owner == pk(LOADER_V3) && a.data.len() >= 4 && a.data[0..4] == [3, 0, 0, 0];
         if a.executable || is_programdata || a.owner == pk(SYSVAR_OWNER) || *k == airdrop {
             continue;
         }
@@ -300,12 +396,20 @@ pub fn guarded_ixs(
     let mut pre = vec![IX_PRE];
     pre.extend_from_slice(&params.encode());
     let mut v = vec![sc::compute_budget(CU_LIMIT)];
-    v.push(Instruction { program_id: guard_id(), accounts: metas.to_vec(), data: pre });
+    v.push(Instruction {
+        program_id: guard_id(),
+        accounts: metas.to_vec(),
+        data: pre,
+    });
     v.extend(setup.iter().cloned());
     v.push(swap);
     v.extend(cleanup);
     v.push(order);
-    v.push(Instruction { program_id: guard_id(), accounts: metas.to_vec(), data: vec![IX_POST] });
+    v.push(Instruction {
+        program_id: guard_id(),
+        accounts: metas.to_vec(),
+        data: vec![IX_POST],
+    });
     v
 }
 
@@ -321,15 +425,21 @@ fn patch_wrap(setup: &mut [Instruction], base_in: u64, in_amount: u64) {
         return;
     }
     for ix in setup.iter_mut() {
-        if ix.program_id == pk(ids::SYSTEM) && ix.data.len() == 12 && ix.data[0..4] == [2, 0, 0, 0] {
+        if ix.program_id == pk(ids::SYSTEM) && ix.data.len() == 12 && ix.data[0..4] == [2, 0, 0, 0]
+        {
             let old = u64::from_le_bytes(ix.data[4..12].try_into().unwrap());
             ix.data[4..12].copy_from_slice(&(old + in_amount - base_in).to_le_bytes());
         }
     }
 }
 
-fn send_v0_raw(svm: &mut LiteSVM, key: &Keypair, ixs: &[Instruction], alts: &[AddressLookupTableAccount]) -> Sent {
-    use solana_message::{v0, VersionedMessage};
+fn send_v0_raw(
+    svm: &mut LiteSVM,
+    key: &Keypair,
+    ixs: &[Instruction],
+    alts: &[AddressLookupTableAccount],
+) -> Sent {
+    use solana_message::{VersionedMessage, v0};
     use solana_transaction::versioned::VersionedTransaction;
     svm.expire_blockhash();
     let bh = svm.latest_blockhash();
@@ -355,11 +465,20 @@ pub struct Exported {
 fn program_list(w: &World) -> Vec<Value> {
     let lock = read_lock().expect("programs.lock.json");
     let mut v = vec![];
-    for (id, a) in w.ctx.svm.accounts_db().inner.keys().filter_map(|k| w.ctx.svm.get_account(k).map(|a| (*k, a))) {
+    for (id, a) in w
+        .ctx
+        .svm
+        .accounts_db()
+        .inner
+        .keys()
+        .filter_map(|k| w.ctx.svm.get_account(k).map(|a| (*k, a)))
+    {
         if !a.executable || a.owner != pk(LOADER_V3) {
             continue;
         }
-        let (name, sha256, bytes, source) = if let Some(e) = lock.entries.iter().find(|e| e.program_id == id.to_string()) {
+        let (name, sha256, bytes, source) = if let Some(e) =
+            lock.entries.iter().find(|e| e.program_id == id.to_string())
+        {
             (e.name.clone(), e.sha256.clone(), e.bytes as u64, "fixtures/programs.lock.json (mainnet-readonly-data, fetched by harness/src/bin/fetch_programs.rs)".to_string())
         } else if id == guard_id() {
             let elf = std::fs::read(guard_so()).unwrap();
@@ -376,7 +495,10 @@ fn program_list(w: &World) -> Vec<Value> {
 pub fn export_world(route: &Route) -> Exported {
     let mut w = sc::build_world(route, &Setup::default());
     let clock = w.ctx.svm.get_sysvar::<solana_clock::Clock>();
-    let accounts: Vec<Value> = state_accounts(&w.ctx.svm).iter().map(|(k, a)| acc_json(&pk(k), a)).collect();
+    let accounts: Vec<Value> = state_accounts(&w.ctx.svm)
+        .iter()
+        .map(|(k, a)| acc_json(&pk(k), a))
+        .collect();
     let programs = program_list(&w);
 
     // quotes (fresh worlds), review (this world)
@@ -387,8 +509,18 @@ pub fn export_world(route: &Route) -> Exported {
     let cap = quotes[1].last_tick + HEADROOM as u64 / (TICK_ATOMS_PER_LOT * 400);
     let sentinel_lots = 0x0123_4567u64;
     let probe = sc::order_ix(&w, sentinel_lots, cap, 0, true);
-    let lots_hits: Vec<usize> = probe.data.windows(8).enumerate().filter(|(_, x)| *x == sentinel_lots.to_le_bytes()).map(|(i, _)| i).collect();
-    assert_eq!(lots_hits.len(), 1, "order lots offset must be unique: {lots_hits:?}");
+    let lots_hits: Vec<usize> = probe
+        .data
+        .windows(8)
+        .enumerate()
+        .filter(|(_, x)| *x == sentinel_lots.to_le_bytes())
+        .map(|(i, _)| i)
+        .collect();
+    assert_eq!(
+        lots_hits.len(),
+        1,
+        "order lots offset must be unique: {lots_hits:?}"
+    );
     let lots_off = lots_hits[0];
     assert_eq!(order_price_ticks(&probe), cap);
     let mut orders = serde_json::Map::new();
@@ -409,16 +541,29 @@ pub fn export_world(route: &Route) -> Exported {
         let (setup, swap) = patched_route(route, q.lots);
         let (_, _, cap) = limits(q, LimitSet::Generous);
         let params = build_params(&review, q, LimitSet::Generous);
-        let ixs = guarded_ixs(&metas, &params, &setup, swap, route.cleanup.clone(), sc::order_ix(&w, q.lots, cap, 0, true));
+        let ixs = guarded_ixs(
+            &metas,
+            &params,
+            &setup,
+            swap,
+            route.cleanup.clone(),
+            sc::order_ix(&w, q.lots, cap, 0, true),
+        );
         let alt = w.install_heddle_alt(&ixs);
         match &alt_keys {
             None => alt_keys = Some(alt.addresses.clone()),
-            Some(k) => assert_eq!(k, &alt.addresses, "heddle ALT key list is quantity-independent"),
+            Some(k) => assert_eq!(
+                k, &alt.addresses,
+                "heddle ALT key list is quantity-independent"
+            ),
         }
     }
     let alt_keys = alt_keys.unwrap();
     let alt_key = Pubkey::find_program_address(&[b"heddle-alt"], &guard_id()).0;
-    let alt_lamports = w.ctx.svm.minimum_balance_for_rent_exemption(56 + 32 * alt_keys.len());
+    let alt_lamports = w
+        .ctx
+        .svm
+        .minimum_balance_for_rent_exemption(56 + 32 * alt_keys.len());
 
     // route
     let o = route.in_amount_offset();
@@ -427,10 +572,16 @@ pub fn export_world(route: &Route) -> Exported {
         .setup
         .iter()
         .enumerate()
-        .filter(|(_, ix)| ix.program_id == pk(ids::SYSTEM) && ix.data.len() == 12 && ix.data[0..4] == [2, 0, 0, 0])
+        .filter(|(_, ix)| {
+            ix.program_id == pk(ids::SYSTEM) && ix.data.len() == 12 && ix.data[0..4] == [2, 0, 0, 0]
+        })
         .map(|(i, _)| i)
         .collect();
-    assert_eq!(wrap_idx.len(), 1, "exactly one System wrap transfer in route setup");
+    assert_eq!(
+        wrap_idx.len(),
+        1,
+        "exactly one System wrap transfer in route setup"
+    );
 
     let user = w.user_pk();
     let world = json!({
@@ -513,21 +664,34 @@ pub fn export_world(route: &Route) -> Exported {
         },
         "accounts": accounts,
     });
-    Exported { world, review, quotes }
+    Exported {
+        world,
+        review,
+        quotes,
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
 // conditions (account diffs)
 // ---------------------------------------------------------------------------------------------
 
-pub fn export_condition(route: &Route, base: &BTreeMap<String, Account>, base_clock: &solana_clock::Clock, c: &Condition) -> Value {
+pub fn export_condition(
+    route: &Route,
+    base: &BTreeMap<String, Account>,
+    base_clock: &solana_clock::Clock,
+    c: &Condition,
+) -> Value {
     let mut w = sc::build_world(route, &Setup::default());
     for e in &c.events {
         sc::apply_event(&mut w, route, e);
     }
     let now = state_accounts(&w.ctx.svm);
     let clock = w.ctx.svm.get_sysvar::<solana_clock::Clock>();
-    let changed: Vec<Value> = now.iter().filter(|(k, a)| base.get(*k) != Some(a)).map(|(k, a)| acc_json(&pk(k), a)).collect();
+    let changed: Vec<Value> = now
+        .iter()
+        .filter(|(k, a)| base.get(*k) != Some(a))
+        .map(|(k, a)| acc_json(&pk(k), a))
+        .collect();
     let removed: Vec<&String> = base.keys().filter(|k| !now.contains_key(*k)).collect();
     let clock_changed = clock != *base_clock;
     json!({
@@ -544,7 +708,13 @@ pub fn export_condition(route: &Route, base: &BTreeMap<String, Account>, base_cl
 // golden (measured by the harness with the real SdkLocalnetContext)
 // ---------------------------------------------------------------------------------------------
 
-pub fn golden_case(route: &Route, review_expected: &Review, q: &QuoteL, c: &Condition, ls: LimitSet) -> Value {
+pub fn golden_case(
+    route: &Route,
+    review_expected: &Review,
+    q: &QuoteL,
+    c: &Condition,
+    ls: LimitSet,
+) -> Value {
     let mut w = sc::build_world(route, &Setup::default());
     let rv = Snap::take(&mut w);
     let rv_lamports = w.lamports(&w.user_pk());
@@ -570,7 +740,14 @@ pub fn golden_case(route: &Route, review_expected: &Review, q: &QuoteL, c: &Cond
     let b_lamports = w.lamports(&user);
     let (setup, swap) = patched_route(route, q.lots);
     let order = sc::order_ix(&w, q.lots, cap, 0, true);
-    let ixs = guarded_ixs(&w.guard_metas(), &params, &setup, swap, route.cleanup.clone(), order);
+    let ixs = guarded_ixs(
+        &w.guard_metas(),
+        &params,
+        &setup,
+        swap,
+        route.cleanup.clone(),
+        order,
+    );
     let mut alts = route.alts.clone();
     alts.push(w.install_heddle_alt(&ixs));
     let sent = w.send_v0(&ixs, &alts);
@@ -605,10 +782,19 @@ impl Replay {
         svm.warp_to_slot(0);
         for p in world["programs"].as_array().unwrap() {
             let name = p["name"].as_str().unwrap();
-            let path = if name == "heddle_guard" { guard_so() } else { require_so(name) };
+            let path = if name == "heddle_guard" {
+                guard_so()
+            } else {
+                require_so(name)
+            };
             let elf = std::fs::read(&path).expect("program elf");
-            assert_eq!(sha(&elf), p["sha256"].as_str().unwrap(), "program hash {name}");
-            svm.add_program(pks(&p["programId"]), &elf).expect("add program");
+            assert_eq!(
+                sha(&elf),
+                p["sha256"].as_str().unwrap(),
+                "program hash {name}"
+            );
+            svm.add_program(pks(&p["programId"]), &elf)
+                .expect("add program");
         }
         for a in world["accounts"].as_array().unwrap() {
             let (k, acc) = acc_from_json(a);
@@ -620,14 +806,23 @@ impl Replay {
                 let (k, acc) = acc_from_json(a);
                 svm.set_account(k, acc).expect("set condition account");
             }
-            assert!(cond["removed"].as_array().unwrap().is_empty(), "conditions never remove accounts");
+            assert!(
+                cond["removed"].as_array().unwrap().is_empty(),
+                "conditions never remove accounts"
+            );
             if !cond["clock"].is_null() {
                 clock = clock_from_json(&cond["clock"]);
             }
         }
         svm.set_sysvar(&clock);
-        let key = Keypair::try_from(&unb64(world["signer"]["secretKey64Base64"].as_str().unwrap())[..]).expect("signer");
-        Replay { svm, key, world: world.clone() }
+        let key =
+            Keypair::try_from(&unb64(world["signer"]["secretKey64Base64"].as_str().unwrap())[..])
+                .expect("signer");
+        Replay {
+            svm,
+            key,
+            world: world.clone(),
+        }
     }
 
     fn lamports(&self, a: &Pubkey) -> u64 {
@@ -654,8 +849,18 @@ impl Replay {
             gti_count: r["gtiCount"].as_u64().unwrap() as u8,
             atb_count: r["atbCount"].as_u64().unwrap() as u8,
         };
-        let qj = world["quotes"].as_array().unwrap().iter().find(|q| q["lots"].as_u64() == Some(lots)).expect("quote for lots");
-        let q = QuoteL { lots, out0: qj["out0"].as_u64().unwrap(), cost0: qj["cost0"].as_i64().unwrap(), last_tick: qj["lastTick"].as_u64().unwrap() };
+        let qj = world["quotes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|q| q["lots"].as_u64() == Some(lots))
+            .expect("quote for lots");
+        let q = QuoteL {
+            lots,
+            out0: qj["out0"].as_u64().unwrap(),
+            cost0: qj["cost0"].as_i64().unwrap(),
+            last_tick: qj["lastTick"].as_u64().unwrap(),
+        };
         build_params(&review, &q, ls)
     }
 
@@ -666,28 +871,60 @@ impl Replay {
         let route = &w["route"];
         let patch_in = in_amount_for(lots);
         let base_in = u64s(&route["baseInAmountAtoms"]);
-        let mut setup: Vec<Instruction> = route["setup"].as_array().unwrap().iter().map(ix_from_json).collect();
+        let mut setup: Vec<Instruction> = route["setup"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(ix_from_json)
+            .collect();
         patch_wrap(&mut setup, base_in, patch_in);
         let mut swap = ix_from_json(&route["swap"]);
         swap.data[8..16].copy_from_slice(&patch_in.to_le_bytes());
         swap.data[16..24].copy_from_slice(&0u64.to_le_bytes());
         swap.data[24..26].copy_from_slice(&0u16.to_le_bytes());
-        let cleanup = route["cleanup"].as_object().map(|_| ix_from_json(&route["cleanup"]));
+        let cleanup = route["cleanup"]
+            .as_object()
+            .map(|_| ix_from_json(&route["cleanup"]));
         let mut order = ix_from_json(&w["phoenixOrder"]["templates"]["400"]);
         let lo = w["phoenixOrder"]["patch"]["lotsU64LE"][0].as_u64().unwrap() as usize;
         order.data[lo..lo + 8].copy_from_slice(&lots.to_le_bytes());
         order.data[11..19].copy_from_slice(&params.perp_price_limit_ticks.to_le_bytes());
-        let metas: Vec<AccountMeta> = w["guardAccountMetas"].as_array().unwrap().iter().map(|m| AccountMeta {
-            pubkey: pks(&m["pubkey"]), is_signer: m["isSigner"].as_bool().unwrap(), is_writable: m["isWritable"].as_bool().unwrap() }).collect();
+        let metas: Vec<AccountMeta> = w["guardAccountMetas"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| AccountMeta {
+                pubkey: pks(&m["pubkey"]),
+                is_signer: m["isSigner"].as_bool().unwrap(),
+                is_writable: m["isWritable"].as_bool().unwrap(),
+            })
+            .collect();
         let ixs = guarded_ixs(&metas, &params, &setup, swap, cleanup, order);
 
-        let mut alts: Vec<AddressLookupTableAccount> = route["alts"].as_array().unwrap().iter().map(|a| AddressLookupTableAccount {
-            key: pks(&a["key"]), addresses: a["addresses"].as_array().unwrap().iter().map(pks).collect() }).collect();
+        let mut alts: Vec<AddressLookupTableAccount> = route["alts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|a| AddressLookupTableAccount {
+                key: pks(&a["key"]),
+                addresses: a["addresses"].as_array().unwrap().iter().map(pks).collect(),
+            })
+            .collect();
         let ha = &w["heddleAlt"];
-        let addrs: Vec<Pubkey> = ha["addresses"].as_array().unwrap().iter().map(pks).collect();
+        let addrs: Vec<Pubkey> = ha["addresses"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(pks)
+            .collect();
         let hkey = pks(&ha["key"]);
-        self.svm.set_account(hkey, alt_account(&addrs, u64s(&ha["lamports"]))).expect("alt");
-        alts.push(AddressLookupTableAccount { key: hkey, addresses: addrs });
+        self.svm
+            .set_account(hkey, alt_account(&addrs, u64s(&ha["lamports"])))
+            .expect("alt");
+        alts.push(AddressLookupTableAccount {
+            key: hkey,
+            addresses: addrs,
+        });
 
         let user = pks(&w["addresses"]["user"]);
         let (bl, bu) = (self.lamports(&user), self.usdc());
