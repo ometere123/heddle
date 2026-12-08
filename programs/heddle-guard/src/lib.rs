@@ -86,6 +86,12 @@ const A_TRADER: usize = 8;
 const A_EMBER_STATE: usize = 9; // Ember's state PDA: proves wallet USDC <-> Phoenix collateral is a 1:1 wrap
 const A_DYNAMIC: usize = 10; // gti_count x GlobalTraderIndex, then atb_count x ActiveTraderBuffer
 const MAX_DYNAMIC: usize = 16;
+const SOL_DECIMALS: u8 = 9;
+/// Highest priority fee the frame accepts, in micro-lamports per compute unit (<= 0.0007 SOL at 1.4M CU).
+const MAX_PRIORITY_MICROLAMPORTS: u64 = 500_000;
+const MAX_CU_LIMIT: u32 = 1_400_000;
+/// Jupiter Swap v2 route instruction (discriminator); the only layout whose accounts we bind.
+const JUPITER_ROUTE: [u8; 8] = [0xbb, 0x64, 0xfa, 0xcc, 0x31, 0xc4, 0xaf, 0x14];
 
 // Phoenix `OrderPacketKind` (borsh) variant tags and flags used by `PlaceMarketOrder`.
 const ORDER_KIND_IOC: u8 = 2; // PostOnly = 0, Limit = 1, ImmediateOrCancel = 2
@@ -180,9 +186,11 @@ fn find_pre_params<T: core::ops::Deref<Target = [u8]>>(
 
 /// Static sanity on the authorization itself (no chain state needed).
 fn validate_params_shape(p: &Params) -> ProgramResult {
+    // Only the native-SOL workflow is supported: the spot leg is SOL (9 decimals, pinned here so a builder
+    // cannot rescale the lot arithmetic) and token mode is disabled until its mint decimals are read on-chain.
     let ok = p.op == OP_UNWIND
-        && (p.spot_mode == SPOT_TOKEN || p.spot_mode == SPOT_NATIVE_SOL)
-        && p.spot_decimals <= 18
+        && p.spot_mode == SPOT_NATIVE_SOL
+        && p.spot_decimals == SOL_DECIMALS
         && p.max_basis_bps == 0 // reserved: must be zero until the coherence bound ships
         && (p.gti_count as usize) + (p.atb_count as usize) <= MAX_DYNAMIC
         && p.spot_sell_atoms > 0
@@ -279,20 +287,34 @@ fn account_key(ix: &IntrospectedInstruction, i: usize) -> Option<Pubkey> {
     ix.get_account_meta_at(i).ok().map(|m| m.key)
 }
 
-fn ix_has_account(ix: &IntrospectedInstruction, key: &Pubkey) -> bool {
-    let mut i = 0;
-    while let Ok(m) = ix.get_account_meta_at(i) {
-        if &m.key == key {
-            return true;
-        }
-        i += 1;
-    }
-    false
-}
-
 /// `true` when account `i` of `ix` is exactly `key`.
 fn account_is(ix: &IntrospectedInstruction, i: usize, key: &Pubkey) -> bool {
     account_key(ix, i).as_ref() == Some(key)
+}
+
+/// Compute-budget instructions are plumbing, but the priority fee is a way to burn the user's SOL before
+/// `Pre` ever runs, so it is bounded: price <= `MAX_PRIORITY_MICROLAMPORTS`, limit <= `MAX_CU_LIMIT`; the
+/// deprecated `RequestUnits` (which carries an extra fee) is refused.
+fn check_compute_budget(ix: &IntrospectedInstruction) -> ProgramResult {
+    let d = ix.get_instruction_data();
+    let ok = match d.first() {
+        Some(1) => d.len() == 5,
+        Some(2) => d.len() == 5 && u32::from_le_bytes([d[1], d[2], d[3], d[4]]) <= MAX_CU_LIMIT,
+        Some(3) => {
+            d.len() == 9 && {
+                let mut b = [0u8; 8];
+                b.copy_from_slice(&d[1..9]);
+                u64::from_le_bytes(b) <= MAX_PRIORITY_MICROLAMPORTS
+            }
+        }
+        Some(4) => d.len() == 5,
+        _ => false,
+    };
+    if ok {
+        Ok(())
+    } else {
+        Err(err(GuardError::DisallowedInstruction))
+    }
 }
 
 /// What an allow-listed instruction is, for leg counting.
@@ -363,6 +385,7 @@ fn verify_frame<T: core::ops::Deref<Target = [u8]>>(
         if ix.get_program_id() != &COMPUTE_BUDGET {
             return Err(err(GuardError::DisallowedInstruction));
         }
+        check_compute_budget(&ix)?;
     }
     // Only allow-listed instructions between Pre and Post, and the two legs must be exactly the
     // authorised ones: one Jupiter route over the user's spot/quote accounts and one Phoenix
@@ -401,10 +424,11 @@ fn check_allowed(
     let user = ctx.authority().key();
 
     if pid == &COMPUTE_BUDGET {
+        check_compute_budget(ix)?;
         return Ok(Leg::None);
     }
     if pid == &JUPITER_V6 {
-        verify_jupiter(ix, ctx)?;
+        verify_jupiter(ix, ctx, p)?;
         return Ok(Leg::SpotSwap);
     }
     if pid == &SYSTEM {
@@ -433,7 +457,11 @@ fn check_allowed(
     if pid == &ATA {
         // Create (empty data or 0) / CreateIdempotent (1), funded by and owned by the user.
         let shape = d.is_empty() || (d.len() == 1 && d[0] <= 1);
-        let ok = shape && account_is(ix, 0, user) && account_is(ix, 2, user);
+        // only the user's two canonical accounts, for their own mints (rent for anything else would leave
+        // the measured set unnoticed)
+        let target = (account_is(ix, 1, ctx.spot().key()) && account_is(ix, 3, &WSOL))
+            || (account_is(ix, 1, ctx.quote().key()) && account_is(ix, 3, &p.quote_mint));
+        let ok = shape && target && account_is(ix, 0, user) && account_is(ix, 2, user);
         return if ok { Ok(Leg::None) } else { denied() };
     }
     if pid == &PHOENIX {
@@ -443,19 +471,29 @@ fn check_allowed(
     denied()
 }
 
-/// The spot leg: a Jupiter route that is signed by the user and runs over exactly the user's
-/// canonical spot and quote accounts. (Its *outcome* is verified by `Post`; this binds *which*
-/// accounts it may touch and refuses unrelated extra swaps.)
-fn verify_jupiter(ix: &IntrospectedInstruction, ctx: &Ctx) -> ProgramResult {
-    let mut user_signs = false;
-    let mut i = 0;
-    while let Ok(m) = ix.get_account_meta_at(i) {
-        if &m.key == ctx.authority().key() && m.is_signer() {
-            user_signs = true;
-        }
-        i += 1;
+/// The spot leg: one Jupiter v6 route instruction, parsed. Pinned layout (Swap v2 `/build`): accounts
+/// `[0]` the user (signer), `[1]` the user's wSOL account (source), `[2]` the user's quote account
+/// (destination), `[3]` the SOL mint, `[4]` the quote mint; data = discriminator, `in_amount`,
+/// `quoted_out`, `slippage_bps` (u16), `platform_fee_bps` (u8), route plan. `in_amount` must equal the
+/// authorised sell and no platform fee may be taken. Other route layouts are refused (`SpotLegMismatch`).
+/// The route plan's internal hops are not parsed: its *outcome* is what `Post` verifies.
+fn verify_jupiter(ix: &IntrospectedInstruction, ctx: &Ctx, p: &Params) -> ProgramResult {
+    let d = ix.get_instruction_data();
+    let mut inb = [0u8; 8];
+    let shape = d.len() >= 27 && d[0..8] == JUPITER_ROUTE;
+    if shape {
+        inb.copy_from_slice(&d[8..16]);
     }
-    if user_signs && ix_has_account(ix, ctx.spot().key()) && ix_has_account(ix, ctx.quote().key()) {
+    let signer = ix.get_account_meta_at(0).map(|m| m.key == *ctx.authority().key() && m.is_signer());
+    let ok = shape
+        && signer == Ok(true)
+        && u64::from_le_bytes(inb) == p.spot_sell_atoms
+        && d[26] == 0
+        && account_is(ix, 1, ctx.spot().key())
+        && account_is(ix, 2, ctx.quote().key())
+        && account_is(ix, 3, &WSOL)
+        && account_is(ix, 4, &p.quote_mint);
+    if ok {
         Ok(())
     } else {
         Err(err(GuardError::SpotLegMismatch))
@@ -597,6 +635,10 @@ fn token_amount(acc: &AccountInfo, owner: &Pubkey, mint: &Pubkey) -> Result<u64,
     }
     let d = acc.try_borrow_data().map_err(|_| err(GuardError::WrongAccount))?;
     if d.len() < TOKEN_ACCOUNT_LEN || d[0..32] != mint[..] || d[32..64] != owner[..] || d[108] != 1 {
+        return Err(err(GuardError::WrongAccount));
+    }
+    // no delegate and no close authority: nobody but the owner can move or close these accounts
+    if d[72..76] != [0, 0, 0, 0] || d[129..133] != [0, 0, 0, 0] {
         return Err(err(GuardError::WrongAccount));
     }
     let mut b = [0u8; 8];
@@ -770,6 +812,9 @@ fn market_info(ctx: &Ctx, p: &Params) -> Result<Market, ProgramError> {
         let entry = entry.map_err(|_| err(GuardError::WrongAccount))?;
         let params = entry.metadata.static_market_params();
         if params.asset_id() == p.asset_id {
+            if !entry.symbol.matches("SOL") {
+                return Err(err(GuardError::AssetNotFound)); // the spot leg is SOL: only the SOL market pairs with it
+            }
             found = Some((params.base_lot_decimals, params.market_account));
             break;
         }

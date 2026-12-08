@@ -122,6 +122,9 @@ pub enum Tamper {
     Expired,
     CeilingBelowEquity,
     LotMismatch,
+    HugePriorityFee,
+    ForgedDecimals,
+    SwapSellsOtherAmount,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -586,7 +589,12 @@ fn build_lane(
     params: &Params,
     stolen: u64,
 ) -> Lane {
-    let in_amount = if *tamper == Tamper::SwapDoubleAmount { route.in_amount * 2 } else { route.in_amount };
+    let in_amount = match tamper {
+        Tamper::SwapDoubleAmount => route.in_amount * 2,
+        Tamper::LotMismatch => route.in_amount + 1, // consistent with the (mis-sized) authorisation: only the lot check can object
+        Tamper::SwapSellsOtherAmount => route.in_amount - ATOMS_PER_LOT,
+        _ => route.in_amount,
+    };
     let min_out = if *tamper == Tamper::NoNativeBounds { 0 } else { tune.spot_min_out };
     let (order_lots, min_fill) = match tamper {
         Tamper::OrderExtraLots(n) => (lim.lots + n, if lane == "B" { lim.lots + n } else { tune.min_fill }),
@@ -620,7 +628,13 @@ fn build_lane(
             Lane { groups: vec![("B: swap + reduce-only order (one transaction)".into(), ixs)] }
         }
         _ => {
-            let mut ixs = vec![compute_budget(CU_LIMIT), w.pre_ix(params)];
+            let mut ixs = vec![compute_budget(CU_LIMIT)];
+            if *tamper == Tamper::HugePriorityFee {
+                let mut price = vec![3u8];
+                price.extend_from_slice(&5_000_000u64.to_le_bytes()); // 5x the frame's ceiling
+                ixs.push(Instruction { program_id: pk(heddle_ix::ids::COMPUTE_BUDGET), accounts: vec![], data: price });
+            }
+            ixs.push(w.pre_ix(params));
             ixs.extend(spot);
             if *tamper == Tamper::SecondSwap {
                 ixs.push(route.swap_with(route.in_amount, 0));
@@ -669,6 +683,8 @@ fn run_lane(
         Tamper::Expired => params.valid_until_slot = w.ctx.svm.get_sysvar::<solana_clock::Clock>().slot - 1,
         Tamper::CeilingBelowEquity => params.equity_before_max_atoms = rv.eq.total - 1,
         Tamper::LotMismatch => params.spot_sell_atoms += 1,
+        Tamper::ForgedDecimals => params.spot_decimals = 2,
+        Tamper::SwapSellsOtherAmount => {}
         _ => {}
     }
     // lane A sends the SDK-default order (at least one lot must fill); lane C's native limits are lax
@@ -1394,7 +1410,7 @@ pub fn specs() -> Vec<Spec> {
             "A buggy or hostile transaction builder asks Jupiter to sell 8 SOL while the hedge only reduces by 4.",
             "Jupiter route in_amount doubled; the native minimum output is still satisfied (you receive more USDC).")
             .tamper(Tamper::SwapDoubleAmount)
-            .expect(Expect { valid: Some(false), c_error: Some(GuardError::SpotDeltaMismatch), ..ex(EL, EL, CR) }),
+            .expect(Expect { valid: Some(false), c_error: Some(GuardError::SpotLegMismatch), ..ex(EL, EL, CR) }),
     );
     v.push(
         Spec::new("builder-reduces-wrong-size", "builder", "The builder reduces the perp by the wrong size",
@@ -1436,6 +1452,9 @@ pub fn specs() -> Vec<Spec> {
     v.push(bypass("bypass-expired-authorization", "Replay an expired authorisation", "Authorisations expire at a slot you chose.", "valid_until_slot in the past.", Tamper::Expired, GuardError::AuthorizationExpired));
     v.push(bypass("bypass-equity-ceiling", "Cost allowance anchored to a better state than reality", "The equity ceiling in the authorisation is below the live equity.", "equity_before_max one atom below live equity.", Tamper::CeilingBelowEquity, GuardError::EquityAboveCeiling));
     v.push(bypass("bypass-lot-mismatch", "A spot amount that is not a whole number of Phoenix lots", "Spot and perp must match in exact lot multiples.", "spot_sell_atoms one atom above a lot multiple.", Tamper::LotMismatch, GuardError::LotSizeMismatch));
+    v.push(bypass("bypass-forged-decimals", "Rescale the lot arithmetic", "The spot leg is SOL with 9 decimals; a builder cannot change that to make a small sale look like a full hedge.", "Authorisation claiming 2 spot decimals.", Tamper::ForgedDecimals, GuardError::BadParams));
+    v.push(bypass("bypass-priority-fee", "Burn the wallet's SOL through the priority fee", "The priority fee is paid before any check runs, so the frame bounds it.", "A SetComputeUnitPrice five times the frame's ceiling.", Tamper::HugePriorityFee, GuardError::DisallowedInstruction));
+    v.push(bypass("bypass-swap-sells-other-amount", "A swap whose size differs from the authorisation", "The route instruction's in_amount must equal the authorised sale.", "Jupiter route selling one lot less than authorised.", Tamper::SwapSellsOtherAmount, GuardError::SpotLegMismatch));
     v
 }
 
