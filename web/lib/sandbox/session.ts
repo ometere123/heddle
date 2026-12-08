@@ -3,7 +3,7 @@
  * rebuilds state by deterministically replaying `ops` from the base world, so sessions are isolated, resettable,
  * tamper-evident (HMAC) and replay-safe (each op has an index; the server only accepts opIndex === ops.length).
  */
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 export const MAX_OPS = 8;
 export const SESSION_TTL_MS = 30 * 60 * 1000;
@@ -36,11 +36,19 @@ let instanceSecret: Buffer | null = null;
 function secret(): Buffer {
   const env = process.env.SESSION_SECRET;
   if (env && env.length >= 16) return Buffer.from(env, 'utf8');
-  // Dev fallback: random per instance (tokens do not survive a restart / another instance).
+  // No configured secret. On Vercel every instance of a deployment shares VERCEL_DEPLOYMENT_ID, so derive a
+  // deployment-scoped key: sessions then survive across instances. This is NOT secret (the id is not confidential),
+  // so it only gives tamper-evidence against casual edits. Sessions here are simulations: state is always replayed
+  // from the base world and wallet authorisations are verified separately, so forging a token gains nothing financial.
+  // Set SESSION_SECRET for a real secret. Off Vercel (dev/tests): random per process.
+  const dep = process.env.VERCEL_DEPLOYMENT_ID;
+  if (dep) return createHash('sha256').update(`heddle-sandbox-session-v1|${dep}`).digest();
   instanceSecret ??= randomBytes(32);
   return instanceSecret;
 }
 export const usingEphemeralSecret = (): boolean => !(process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16);
+export const secretMode = (): 'configured' | 'deployment-derived' | 'per-process' =>
+  !usingEphemeralSecret() ? 'configured' : process.env.VERCEL_DEPLOYMENT_ID ? 'deployment-derived' : 'per-process';
 
 const b64u = (b: Buffer): string => b.toString('base64url');
 
