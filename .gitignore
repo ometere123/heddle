@@ -37,3 +37,6 @@ fixtures/.cache/
 
 # generated local dev fixtures (flagged dev_fixture:true; never committed, never deployed)
 web/dev-fixtures/
+
+# hosted sandbox: the guard build and lock are committed; protocol binaries are fetched at build time
+!web/sandbox-data/heddle_guard.so

@@ -264,7 +264,7 @@ fn skew_funding(w: &mut World, index_usd: f64, hours: u32) {
     w.ctx.update_oracle_prices(&[FixtureOraclePriceUpdate::new("SOL", Some(mark), usd(index_usd))]);
 }
 
-fn apply_event(w: &mut World, route: &Route, e: &Event) {
+pub fn apply_event(w: &mut World, route: &Route, e: &Event) {
     match e {
         Event::BookTicks(k) => {
             w.mark_usd = ((w.mark_usd * 100.0).round() + f64::from(*k)) / 100.0;
@@ -327,13 +327,13 @@ pub struct Quote {
     pub review: Snap,
 }
 
-fn compute_budget(units: u32) -> Instruction {
+pub fn compute_budget(units: u32) -> Instruction {
     let mut data = vec![2u8];
     data.extend_from_slice(&units.to_le_bytes());
     Instruction { program_id: pk(heddle_ix::ids::COMPUTE_BUDGET), accounts: vec![], data }
 }
 
-fn order_ix(w: &World, lots: u64, cap_ticks: u64, min_fill: u64, reduce_only: bool) -> Instruction {
+pub fn order_ix(w: &World, lots: u64, cap_ticks: u64, min_fill: u64, reduce_only: bool) -> Instruction {
     let ix = w
         .ctx
         .market_order_with(
@@ -349,7 +349,7 @@ fn order_ix(w: &World, lots: u64, cap_ticks: u64, min_fill: u64, reduce_only: bo
     ix
 }
 
-fn spot_ixs(route: &Route, in_amount: u64, min_out: u64) -> Vec<Instruction> {
+pub fn spot_ixs(route: &Route, in_amount: u64, min_out: u64) -> Vec<Instruction> {
     let mut v = route.setup.clone();
     if in_amount != route.in_amount {
         // a builder that sells a different amount also wraps that amount
@@ -405,7 +405,7 @@ fn honest_unguarded(w: &mut World, route: &Route, lots: u64, cap_ticks: u64) -> 
 
 /// Phoenix's deterministic spline: consecutive ticks, 100 lots each. Recover the first tick of the
 /// quoted fill from the exchange's own cash flow (`notional + taker fee`), so no book layout is assumed.
-fn last_fill_tick(cash: u64, lots: u64) -> u64 {
+pub fn last_fill_tick(cash: u64, lots: u64) -> u64 {
     assert_eq!(lots % 100, 0, "quote sizes are whole price levels");
     let k = lots / 100;
     for t0 in MARK_TICKS..MARK_TICKS + 60 {
