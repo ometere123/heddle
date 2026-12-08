@@ -42,3 +42,8 @@ Actions are pinned by major tag (not SHA); workflow permissions are `contents: r
 
 ## 4. Vercel account facts
 Hobby plan, user `2xPp5NGu3AtXCz1hF2JTpPOL`, team `team_zqLSqTEYuxYTP42pCCst09F3` (`delealufejoel-4184s-projects`), GitHub namespace `ometere123` connected (installation 132734650). A git-connected project for `ometere123/heddle` with root directory `web` looks feasible via `create_project` with `gitRepository` and `rootDirectory: "web"`; not attempted yet. No Helius/OrbitFlare keys exist in this session.
+
+## Production configuration (2026-12-08)
+- Set via the Vercel integration: `MAINNET_EXECUTION_ENABLED=false` (production, preview). No code path signs or sends a mainnet transaction regardless of this flag.
+- Not set by Claude (secret values would have entered the conversation log): `HELIUS_API_KEY`, `ORBITFLARE_API_KEY`, `SESSION_SECRET`. Owner action listed in MORNING-REVIEW.md §1.3.
+- Without `SESSION_SECRET` the sandbox session key is derived from `VERCEL_DEPLOYMENT_ID` so tokens work across instances of a deployment (`GET /api/sandbox/continuity`); with it, the key is secret. Off Vercel the key is random per process.
