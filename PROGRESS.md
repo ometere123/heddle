@@ -1,78 +1,65 @@
-# PROGRESS.md — Heddle
+# PROGRESS.md — Heddle ("Nothing moves alone.")
 
-_Last updated: 2026-12-07 ~21:10 UTC. **Deadline: 2026-12-08 21:00 UTC (4:00pm ET).**_
+_Last updated: 2026-12-08 ~05:30 UTC. **Deadline: 2026-12-08 21:00 UTC (4:00pm ET).** Submission is the owner's; never done by Claude._
 
-## Exact next action
-1. Feasibility spike (task #4): build the Rise LiteSVM exchange with REAL mainnet Phoenix binaries
-   (`PHOENIX_MAINNET_BPF_PROGRAMS=1`, public mainnet RPC), then place a SOL-PERP reduce-only IOC order from a test trader,
-   and read the position back via Hawkeye `ViewAsset` return data (CPI). Prove a Heddle guard program (pinocchio, `cargo build-sbf`)
-   can snapshot → (Jupiter swap + Phoenix order) → verify in ONE tx inside LiteSVM.
-2. In parallel: write `docs/RESEARCH.md`, `docs/COMPETITIVE.md` (clones available, see CLAUDE.md §4).
+## State in one paragraph
+The financial mechanism is finished, proven and published: guard v3 (stateless Pre/Post, 42,472 B, sha256 `3261b715…528bf`)
+enforces exact position changes, minimum USDC received and a maximum combined unwind cost; the A/B/C comparative suite
+(34 scenarios) runs the real Jupiter v6 / Whirlpool / Phoenix Eternal+Ember+Hawkeye binaries in LiteSVM and is asserted by
+`cd harness && cargo test`. The guard is deployed on devnet (bytes verified equal to the evidence hash). What remains is the
+product surface (frontend + hosted evidence-replay/sandbox on Vercel + Cloudflare), CI, security review and submission material.
 
-## Completed
-- Environment inspected; git identity + hooks + secret scan + CI policy workflow written (`scripts/setup-git.sh`).
-- Network allowlist extended (user-approved) for Solana/Helius/OrbitFlare/Jupiter/Phoenix/docs hosts; verified live.
-- Agave/Solana CLI 4.4.2 + `cargo-build-sbf` installed (`~/toolchain`). Reference repos cloned.
-- Official hackathon page read (deadline, judging, eligibility — see CLAUDE.md §0).
+## Exact next actions (in order)
+1. Resume agents: frontend F (`web/`, journey + Proof/Compare views from `evidence/evidence.json`), infra I (`infra/smoke`, deployed LiteSVM test).
+2. Refreshed-authorisation path for the two valid executions rejected by funding drift (harness scenarios + UI copy).
+3. Cloudflare Worker (RPC chain Helius → OrbitFlare → public, keys server-side) and Vercel deployment of `web/`; Playwright on the deployed URL.
+4. Financial CI workflow (cargo test + sbf hash check + no-AI-runtime check), SECURITY.md review, MAINNET.md, README, SUBMISSION.md, MORNING-REVIEW.md.
 
-## Verified findings (primary sources, 2026-12-07)
-- **Phoenix Rise**: crates.io `phoenix-rise` 0.17.0, `phoenix-rise-litesvm-test` 0.17.0, `phoenix-rise-ix`, `-accounts`, `-math`, `-types`, `-events` 0.17.0.
-  npm `@ellipsis-labs/rise` 0.13.1. API base `https://perp-api.phoenix.trade` (`/v1/exchange/markets` → 404; correct route TBD, see SDK `PhoenixHttpClient`).
-- `phoenix-rise-litesvm-test` **pins `litesvm = "=0.16.0"`** (latest litesvm is 0.18.3; npm `litesvm` 1.6.3). Rust integration tests must use 0.16.0.
-- LiteSVM harness loads **real mainnet binaries** when `PHOENIX_MAINNET_BPF_PROGRAMS=1` (fetches Eternal, Ember, Hawkeye, Flight, Flicker via
-  `PHOENIX_MAINNET_RPC_URL` / default `api.mainnet-beta.solana.com`; cached in `target/deploy/.cache`; disabled when `CI` is set) or from
-  `RISE_SDK_LOCALNET_{ETERNAL,EMBER,HAWKEYE,FLIGHT}_SO`. `SdkLocalnetContext::builder(paths).extra_program(...)` loads a consumer program into the same VM.
-- Hawkeye program `RiSeVw3ZjNfsaXPRb4mgaqYaEEt41pNNJoDvVh7pgQj`: view instructions return Pod structs via return data
-  (`ViewAssetReturn.base_lots: i64` signed position, `ViewMarginReturn`, funding, BBO, liquidation price). CPI helper `phoenix_rise::ix::cpi::hawkeye::ViewMargin`.
-  → authoritative on-chain position read without hand-parsing GTI/ATB layouts.
-- Rise on-chain examples use **pinocchio 0.9.3** (not Anchor); Anchor on crates.io is only `2.0.0-rc.*`. → Heddle program = pinocchio.
-- Order results via CPI return data: `MatchingEngineCPIResponse` (base/quote lots in/out/posted) — ground truth for fills.
-- **Jupiter Swap v2 `GET https://api.jup.ag/swap/v2/build`** works keyless (HTTP 200; ~5 req/window). Response keys: `computeBudgetInstructions`, `setupInstructions`,
-  `swapInstruction` (program `JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4`, 46 accounts for SOL→USDC 0.5 SOL), `cleanupInstruction`, `otherInstructions`,
-  `tipInstruction`, `addressesByLookupTableAddress` (2 ALTs), `blockhashWithMetadata`, `transactionVersion: 0`, `routePlan`, `otherAmountThreshold`. Raw instructions → composable.
-- Hackathon: mainnet NOT required; submission needs ≥1 link; edits allowed until close.
-- Env vars `HELIUS_API_KEY`/`ORBITFLARE_API_KEY`: **not set** in any of the user's 3 cloud environments (checked). Public RPC works; user must add vars to the `heddle` env for next session.
+## Environment facts (verified 2026-12-08)
+- `HELIUS_API_KEY` set; Helius mainnet + devnet RPC answer (HTTP 200). `ORBITFLARE_API_KEY` set; OrbitFlare **devnet** answers, OrbitFlare **mainnet host is refused by the egress allowlist** (reported, not bypassed). Public mainnet/devnet RPC work. Chain: Helius → OrbitFlare → public.
+- Keypairs present in `~/.heddle-keys/` (deployer, demo-judge, adversary, heddle-guard-program), mode 600; not regenerated. Deployer devnet balance ≈ 4.89 SOL.
+- Devnet deploy (guard v3): program `3p6oKbkC3Ek9dstxLBxUMHZzNia34Dm7oo5Ty7ggYBdL`, slot 530713106, tx `38vbMsNJ…3ESawr`, `solana program dump` sha256 == evidence hash. Used `--use-rpc`.
+- Toolchain: `scripts/bootstrap-toolchain.sh`; Rust 1.97, Agave 4.4.2, `cargo-build-sbf`.
 
-## Architecture decision (provisional, to be validated by spike)
-Single v0 transaction: `[ComputeBudget, heddle::begin(snapshot), jupiter setup+swap(+cleanup), phoenix reduce-only IOC order, heddle::end(verify)]`.
-`begin` reads spot token balance + Hawkeye `ViewAsset` (CPI) and stores a snapshot PDA bound to authority/market/op params; uses instructions-sysvar
-introspection to require a matching `end` as the LAST instruction and an allowlist of programs in between. `end` re-reads, checks individual deltas
-(S −q exactly; P +q exactly or authorized tolerance; no side flip; reduce-only) and the aggregate E invariant, emits a receipt event, closes the PDA.
-Alternative (CPI wrapper) rejected for now: Jupiter's 46-account route + Phoenix accounts exceed CPI/tx limits more easily.
-
-## Failed approaches
-- (none yet)
-
-## Outstanding tasks
-See task list in session; mirrored here after each milestone.
+## Completed (with evidence)
+| Item | Evidence |
+|---|---|
+| Git identity/attribution policy, hooks, CI policy workflow | `scripts/*`, `.githooks/`, `.github/workflows/policy.yml`; all commits PAPITO-only |
+| Guard v1→v3 (frame verification, exact legs, price bound, combined-cost equity floor/ceiling, receipt v2) | `programs/heddle-guard`, `crates/heddle-ix`; `harness/tests/guarded_unwind.rs` |
+| Accounting spec validated against real binaries | `docs/ACCOUNTING.md`, `harness/tests/accounting.rs` (4 tests) |
+| Comparative proof A/B/C, 34 scenarios, 11/11 frame attacks rejected, guard-vs-host cross-check (25 readings) | `docs/PROOF.md`, `evidence/`, `harness/tests/scenarios.rs` (deterministic regeneration) |
+| Devnet deployment of the frozen guard | `docs/PROOF.md` §6 |
+| Directives ledger M01–M11, design (one 5-step journey) | `docs/DIRECTIVES.md`, `docs/DESIGN.md` |
 
 ## Completion matrix (PASS / FAIL / BLOCKED — evidence required)
-| # | Condition | Status | Evidence |
+| # | Condition | Status | Evidence / what is missing |
 |---|-----------|--------|----------|
-| 1 | Solves established user problem | FAIL | not yet demonstrated |
-| 2 | Core workflow end to end | FAIL | not started |
-| 3 | Phoenix + Jupiter genuinely integrated & tested | FAIL | not started |
-| 4 | Guarantee enforced on-chain | FAIL | not started |
-| 5 | Successful tx achieves authorized changes | FAIL | not started |
-| 6 | Incomplete execution cannot violate invariant | FAIL | not started |
-| 7 | Competitive advantage reproducible | FAIL | not started |
-| 8 | Usable without real funds | FAIL | not started |
-| 9 | Live vs sandbox unmistakable | FAIL | not started |
-| 10 | All visible features work | FAIL | not started |
-| 11 | Assumptions documented | FAIL | not started |
-| 12 | Automated tests pass | FAIL | not started |
-| 13 | Browser testing | FAIL | not started |
-| 14 | Mobile usability | FAIL | not started |
-| 15 | Repo clean & reproducible | FAIL | not started |
-| 16 | Deployment verified | FAIL | not started |
-| 17 | Submission package ready | FAIL | not started |
-| 18 | No fabricated claims | PASS (so far) | nothing claimed yet |
-| 19 | No critical known security defect | FAIL | not reviewed |
-| 20 | Final quality review cycle | FAIL | not started |
+| 1 | Solves established user problem (leg risk of unwinding a spot+perp hedge) | PASS | scenarios `perp-partial-fill`, `perp-no-fill`: separate txs leave an exposure leak; documented in PROOF.md |
+| 2 | Core workflow end to end | PASS (litesvm-local) | `guarded_unwind.rs`; UI end-to-end tracked in #10/#13 |
+| 3 | Phoenix + Jupiter genuinely integrated & tested | PASS (litesvm-local) | real mainnet binaries, sha-pinned `fixtures/programs.lock.json`; one 4-SOL Whirlpool route |
+| 4 | Guarantee enforced on-chain | PASS | guard program; 11/11 bypass attempts rejected |
+| 5 | Successful tx achieves authorised changes | PASS | receipts; exact-delta checks; cross-check test |
+| 6 | Incomplete execution cannot violate invariant | PASS | C: 0 unauthorised commits in 13 invalid scenarios |
+| 7 | Competitive advantage reproducible and honest | PASS | PROOF.md incl. ties and Heddle's 2 false rejections + cost in CU/bytes |
+| 8 | Usable without real funds | FAIL | hosted sandbox/replay not deployed yet |
+| 9 | Live vs sandbox unmistakable | FAIL | UI pending |
+| 10 | All visible features work | FAIL | UI pending |
+| 11 | Assumptions documented | PASS (partial docs pending) | ACCOUNTING.md, PROOF.md; SECURITY/ARCHITECTURE/HACKATHON pending |
+| 12 | Automated tests pass | PASS locally; CI FAIL | `cargo test` green (accounting 4, guarded 1, basics 1, scenarios 1); financial CI workflow pending |
+| 13 | Browser testing | FAIL | pending deployed URL |
+| 14 | Mobile usability | FAIL | pending |
+| 15 | Repo clean & reproducible from clean checkout | FAIL | clean-checkout run pending |
+| 16 | Deployment verified | FAIL | devnet program PASS; Vercel/Cloudflare pending |
+| 17 | Submission package ready | FAIL | pending |
+| 18 | No fabricated claims | PASS | provenance labels on every record; no mainnet txs |
+| 19 | No critical known security defect | FAIL | review pending (no audit claimed) |
+| 20 | Final quality review cycle | FAIL | pending |
 
-## External blockers
-- **Cosmetic, non-blocking (user action, 3 taps):** remote still has branch `claude/pensive-clarke-wi4n8w`, which is GitHub's *default* branch because my
-  first push landed in an empty repo. The proxy refuses `PATCH default_branch` and ref deletion ("settings writes not permitted"). User: GitHub → repo →
-  Settings → Branches → change default to `main`, then delete the `claude/...` branch. All real work is on `main`.
-- Helius/OrbitFlare keys not present (non-blocking; public RPC fallback works).
-- Devnet funding: public airdrop endpoint untested; faucet.solana.com is blocked and needs GitHub login. Will test `requestAirdrop` on devnet, then report minimal manual step if needed.
+## Known limits (stated, not hidden)
+- Guard rejects two *valid* executions when funding drifts after review (adverse → `CostBoundViolated`, favourable → `EquityAboveCeiling`); remedy is a refreshed authorisation (see DIRECTIVES M11).
+- Accounts outside the eligibility model are refused; not exercised end-to-end.
+- One route/market in the proof; LiteSVM is not a live cluster. No audit.
+
+## External blockers (owner action)
+- Default branch of the GitHub repo is the leftover `claude/pensive-clarke-wi4n8w`; the proxy forbids changing it or deleting the branch. Owner: Settings → Branches → default `main`, delete that branch.
+- OrbitFlare mainnet host not reachable through this environment's allowlist (Helius + public RPC cover it).
