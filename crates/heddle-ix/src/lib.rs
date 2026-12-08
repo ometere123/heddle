@@ -211,9 +211,9 @@ pub enum GuardError {
     /// (`equity_before_max_atoms`): the state is better than quoted, so the cost allowance would
     /// silently widen. Fail-safe: re-quote.
     EquityAboveCeiling = 6028,
-    /// The Phoenix account is outside the supported accounting model (not the cross-margin parent,
-    /// other positions/orders, spot collateral inside Phoenix, liquidatable, stale basis on a flat
-    /// position, or inconsistent Hawkeye views). Nothing is guessed: unsupported means refused.
+    /// The Phoenix account is outside the supported accounting model (another position or market
+    /// contributing margin or funding, spot collateral inside Phoenix, liquidatable, stale basis on
+    /// a flat position, or inconsistent Hawkeye views). Nothing is guessed: unsupported means refused.
     UnsupportedAccount = 6029,
     /// Wallet USDC and Phoenix collateral are not provably the same denomination: Ember's state must
     /// wrap exactly the authorised quote mint into exactly Phoenix's canonical collateral mint.
