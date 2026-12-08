@@ -41,7 +41,7 @@ export default function HowPage() {
       <section className="proof-sec" aria-labelledby="inv-h">
         <h2 id="inv-h">The invariant</h2>
         <p>With spot S, signed perp position P (lots × {fmtSol(k)} SOL) and exposure E = S + P, reducing by q must give S′ = S − q, P′ = P + q and E′ = E. Each leg is checked on its own and E is checked in aggregate. All arithmetic is integers.</p>
-        <p><NumTag kind="enforced" /> Example from the recorded run: spot 10.0000 → 6.0000 SOL, short −750 → −350 lots, net exposure +2.5000 SOL before and after.</p>
+        <p><NumTag kind="enforced" /> Each of these equalities is checked on-chain from account state, not from the app’s intent.</p>
       </section>
 
       <section className="proof-sec" aria-labelledby="cost-h">

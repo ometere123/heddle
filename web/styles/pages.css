@@ -337,3 +337,7 @@
 .bypass__text { display: grid; gap: 0.15rem; }
 .options--tight { margin-bottom: 1rem; }
 @media (min-width: 64rem) { .lanes3--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+.input { display: block; width: 100%; box-sizing: border-box; min-height: 2.75rem; padding: 0.5rem 0.75rem; font: inherit; font-family: var(--font-mono, monospace); font-size: 0.9rem; color: inherit; background: #fffdf8; border: 1px solid currentColor; border-radius: 0.5rem; }
+.input:focus-visible { outline: 3px solid var(--focus, #1d4ed8); outline-offset: 2px; }
+.input[aria-invalid='true'] { border-width: 2px; }

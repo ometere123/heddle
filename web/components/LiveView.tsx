@@ -45,7 +45,7 @@ export function LiveView({ atomsPerLot }: { atomsPerLot: bigint }) {
         <span><strong>Execution is disabled on mainnet.</strong> This page only reads public data. It never asks for a signature and cannot send a transaction.</span>
       </div>
       <form className="card stack" onSubmit={(e) => void submit(e)} noValidate>
-        <label htmlFor="live-addr"><strong>Wallet address</strong></label>
+        <label htmlFor="live-addr" style={{ display: "block" }}><strong>Wallet address</strong></label>
         <input id="live-addr" className="input" inputMode="text" autoComplete="off" spellCheck={false} placeholder="Paste a Solana address" value={addr} onChange={(e) => setAddr(e.target.value)} aria-invalid={st.s === 'invalid'} aria-describedby="live-msg" />
         <div><button type="submit" className="btn" disabled={st.s === 'loading'}>{st.s === 'loading' ? 'Reading…' : 'Read this wallet'}</button></div>
         <p id="live-msg" role="status" className="muted small">
