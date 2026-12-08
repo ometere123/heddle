@@ -10,7 +10,7 @@ Everything below was observed against real deployments or real local runs. Anyth
 - Runtime observed: Node v22.23.5, Amazon Linux 2023, glibc 2.34, 2 vCPU, ~2.2 GB RAM visible, `AWS_REGION=us-east-1`. `litesvm@1.6.3` native addon (`litesvm-linux-x64-gnu`) loaded fine on glibc 2.34.
 
 ### `/api/litesvm` (3 requests, each landed on a fresh instance, i.e. cold)
-- Loaded the compiled Heddle guard (42,472 B, sha256 `3261b715988ae37a00a47702f5d2f2d12e7972108b2a3152a3fa744ad07528bf`, params v3 build at commit f31f21e), airdropped to a fresh keypair, sent malformed data (`0xFF`). Guard rejected with custom error 6000 (`BadInstruction`), 35 CU, logs `invoke [1]` ... `failed: custom program error: 0x1770`.
+- Loaded the compiled Heddle guard as it was at that deployment (42,472 B, sha256 `3261b715988ae37a00a47702f5d2f2d12e7972108b2a3152a3fa744ad07528bf`, guard v3 before the review hardening; the current guard is 43,720 B / `5e9133e2…`, params v3 build at commit f31f21e), airdropped to a fresh keypair, sent malformed data (`0xFF`). Guard rejected with custom error 6000 (`BadInstruction`), 35 CU, logs `invoke [1]` ... `failed: custom program error: 0x1770`.
 - Cold: module load of litesvm+kit 181-189 ms, `new LiteSVM()` 42-56 ms, program load 1.2 ms, tx execute 3.5-3.6 ms, handler 120-150 ms. Server-side cold total (module + handler) about 300-340 ms. RSS 78 MB before, 96 MB after.
 - No warm-instance hit was captured (three sequential requests all started new instances), so warm timings are UNMEASURED. With `reuse=1` on `/api/programs` a warm instance would keep the world in memory (HYPOTHETICAL, not exercised).
 

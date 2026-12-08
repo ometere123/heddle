@@ -1,6 +1,6 @@
 # Heddle accounting specification
 
-*Status: implemented in guard v3 (`programs/heddle-guard`, SBF sha256 `3261b715…528bf`, 42,472 bytes) and validated
+*Status: implemented in guard v3 (`programs/heddle-guard`, SBF sha256 `5e9133e2…18bba`, 43,720 bytes) and validated
 against the real Phoenix Eternal / Ember / Hawkeye binaries in LiteSVM. Every number below can be regenerated
 (`cd harness && cargo test`). Nothing here is a statement about mainnet; see `docs/MAINNET.md`.*
 
@@ -75,7 +75,7 @@ evaluates the cost bound.
 
 What the number contains: the spot leg's price impact and venue fee (inside `R`), the perp leg's spread, slippage and
 taker fee, and the difference between the two legs' execution prices. What it does **not** contain: the Solana
-transaction fee and any rent (SOL, shown separately in the receipt), and any move of the market *after* the
+transaction fee and any rent (SOL; reported by the client from transaction metadata, not by the receipt; the priority fee is bounded by the frame), and any move of the market *after* the
 transaction.
 
 ### 2.3 Funding
@@ -191,7 +191,7 @@ inside the measured state. One-unit boundaries are tested in both directions: `c
 | entry price does not change cost | `accounting.rs::original_entry_price_…` |
 | the guard's on-chain `A` equals the independent SDK reading of the same state (25 readings: Pre and receipt) | `tests/scenarios.rs` cross-check |
 | every committed unwind's measured cost lies inside the enforced bound (8 commits) | `tests/scenarios.rs` cross-check |
-| the guard rejects each constraint violation with its own error, and 11/11 frame attacks | `evidence/evidence.json`, `docs/PROOF.md` |
+| the guard rejects each constraint violation with its own error, and 14/14 frame attacks | `evidence/evidence.json`, `docs/PROOF.md` |
 
 ## 8. What is not guaranteed
 

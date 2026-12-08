@@ -34,9 +34,9 @@ when the oracle finds one that satisfies every authorised condition.
 | B native atomic (wide) | 10 / 10 | 0 | **10** (3 leaks, 7 other) | 3 |
 | **C Heddle** | 8 / 10 | 2 | **0** | 13 |
 
-Plus 11 attacks on the guard's own transaction frame (no Post, trailing instruction, duplicate Pre, second swap,
+Plus 14 attacks on the guard's own transaction frame (no Post, trailing instruction, duplicate Pre, second swap,
 limit order, not-reduce-only, price above bound, expired authorisation, ceiling below equity, lot mismatch, Post with
-other accounts): **11/11 rejected**, each by its own error code.
+other accounts, forged decimals, a priority-fee burn, a mis-sized swap): **14/14 rejected**, each by its own error code.
 
 How to read it honestly:
 
@@ -51,7 +51,7 @@ How to read it honestly:
 * **Heddle is not free and is sometimes too strict.** Two valid executions are rejected: funding drifting after review
   (adverse → `CostBoundViolated`, favourable → `EquityAboveCeiling`; see `docs/ACCOUNTING.md` §4). Median compute is
   ~206k CU versus ~110k (the guard's own overhead is ~96k CU), the transaction is ~230 bytes larger (942 vs 710), and the
-  guard binary is 42,472 bytes.
+  guard binary is 43,720 bytes.
 * **The two false rejections are recoverable, transparently.** `tests/refresh.rs` replays both drift scenarios: the
   original authorisation is rejected (`CostBoundViolated` / `EquityAboveCeiling`), the client re-reads the account, shows
   the user the new numbers, and a **refreshed authorisation** — same quantity, same minimum proceeds, same maximum cost,
@@ -135,10 +135,10 @@ and transaction logs are in `evidence/evidence.json` and `evidence/logs/<scenari
 | Program id | `3p6oKbkC3Ek9dstxLBxUMHZzNia34Dm7oo5Ty7ggYBdL` |
 | Cluster | devnet (provenance: `devnet`) |
 | ProgramData | `J8ZYqTkb1yu6dD75uviBKSRWncT8im5efG41j36NmQyj` |
-| Deploy signature | `38vbMsNJESdEHe8XPqZZ8wrtZsHsSrTUntyk7GeC6rGRLQ4Gc2AqgDUxs7H59JiS8mwH6BCD7RChNAejVZ3ESawr` |
-| Last deployed slot | 530713106 |
+| Latest upgrade signature | `EimiGAJoQ1jWGiMbusESTEVbqZEsStZy9GkyM6YCRHH9YPaFigTsg6ToczyoNxktFpD1mRXGwKThFvunLjW3fvJ` |
+| Last deployed slot | 530719352 |
 | Upgrade authority | `7625sVAkYgNiPsk9Z78rgCrAvtmpTcEGoyGNdkKHhFEm` (hackathon deployer, devnet only) |
-| Size / sha256 | 42,472 bytes / `3261b715988ae37a00a47702f5d2f2d12e7972108b2a3152a3fa744ad07528bf` |
+| Size / sha256 | 43,720 bytes / `5e9133e2383eaccd4f0e6952894b6b3734c3c4624fb3b59f2927b02ad7718bba` |
 
 `solana program dump` of the deployed program hashes to the same sha256 recorded in `evidence/evidence.json`.
 Verify: `solana -u devnet program dump 3p6oKb…BdL out.so && sha256sum out.so`.
@@ -148,6 +148,6 @@ Verify: `solana -u devnet program dump 3p6oKb…BdL out.so && sha256sum out.so`.
 ```bash
 scripts/bootstrap-toolchain.sh && source ~/toolchain/env.sh      # Rust + Agave/Solana CLI
 cd programs/heddle-guard && cargo build-sbf && sha256sum target/deploy/heddle_guard.so
-cd ../../harness && cargo test                                    # accounting, guarded unwind, 34 scenarios (~2 min)
+cd ../../harness && cargo test                                    # accounting, guarded unwind, 37 scenarios (~2 min)
 cargo run --bin run_scenarios                                     # regenerates ../evidence
 ```

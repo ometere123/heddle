@@ -1,5 +1,5 @@
 Program ComputeBudget111111111111111111111111111111 invoke [1]
 Program ComputeBudget111111111111111111111111111111 success
 Program 3p6oKbkC3Ek9dstxLBxUMHZzNia34Dm7oo5Ty7ggYBdL invoke [1]
-Program 3p6oKbkC3Ek9dstxLBxUMHZzNia34Dm7oo5Ty7ggYBdL consumed 12813 of 999850 compute units
+Program 3p6oKbkC3Ek9dstxLBxUMHZzNia34Dm7oo5Ty7ggYBdL consumed 12788 of 999850 compute units
 Program 3p6oKbkC3Ek9dstxLBxUMHZzNia34Dm7oo5Ty7ggYBdL failed: custom program error: 0x1779

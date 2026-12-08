@@ -10,7 +10,7 @@ Mainnet deployment is **not** a hackathon requirement.
 | | |
 |---|---|
 | Program | `heddle-guard` (stateless Pre/Post verifier; no PDA, no rent-bearing state of its own) |
-| Binary | 42,472 bytes, sha256 `3261b715988ae37a00a47702f5d2f2d12e7972108b2a3152a3fa744ad07528bf` (identical on devnet) |
+| Binary | 43,720 bytes, sha256 `5e9133e2383eaccd4f0e6952894b6b3734c3c4624fb3b59f2927b02ad7718bba` (identical on devnet) |
 | Program id | `3p6oKbkC3Ek9dstxLBxUMHZzNia34Dm7oo5Ty7ggYBdL` — currently **unused on mainnet** (`getAccountInfo` → `null`) |
 | Upgrade authority | hackathon deployer key (devnet only). Mainnet would need a fresh, owner-held authority (ideally a multisig, then revoked after review) |
 
@@ -18,12 +18,12 @@ Mainnet deployment is **not** a hackathon requirement.
 
 | Item | Lamports | SOL |
 |---|---|---|
-| ProgramData account, 45 + 42,472 = 42,517 bytes, rent-exempt | 216,636,600 | 0.2166 |
+| ProgramData account, 45 + 43,720 = 43,765 bytes, rent-exempt | 222,976,440 | 0.2230 |
 | Program account, 36 bytes | 833,120 | 0.0008 |
-| Upload buffer (42,472 bytes + header), refundable when deployment completes | ≈ 216,408,000 | ≈ 0.2164 (temporary) |
+| Upload buffer (43,720 bytes + header), refundable when deployment completes | ≈ 222,935,800 | ≈ 0.2229 (temporary) |
 | Deployment signatures: ≈ 45 write transactions + deploy, 5,000 per signature | ≈ 230,000 | ≈ 0.0002 |
-| **Peak SOL needed on the deployer** (buffer + program + fees) | ≈ 433,700,000 | **≈ 0.434** |
-| **Net SOL locked afterwards** (ProgramData + program) | ≈ 217,470,000 | ≈ 0.2175 |
+| **Peak SOL needed on the deployer** (buffer + ProgramData + program + fees) | ≈ 447,000,000 | **≈ 0.447** |
+| **Net SOL locked afterwards** (ProgramData + program) | ≈ 223,810,000 | ≈ 0.2238 |
 | Associated token account, 165 bytes (per user, only if missing) | 1,488,440 | 0.0015 |
 
 Closing the program would return the ProgramData rent. Priority fees were 0 for all sampled recent slots; a landing-fee

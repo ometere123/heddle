@@ -3,9 +3,9 @@
 _Last updated: 2026-12-08 ~05:30 UTC. **Deadline: 2026-12-08 21:00 UTC (4:00pm ET).** Submission is the owner's; never done by Claude._
 
 ## State in one paragraph
-The financial mechanism is finished, proven and published: guard v3 (stateless Pre/Post, 42,472 B, sha256 `3261b715…528bf`)
+The financial mechanism is finished, proven and published: guard v3 (stateless Pre/Post, 43,720 B, sha256 `5e9133e2…18bba`)
 enforces exact position changes, minimum USDC received and a maximum combined unwind cost; the A/B/C comparative suite
-(34 scenarios) runs the real Jupiter v6 / Whirlpool / Phoenix Eternal+Ember+Hawkeye binaries in LiteSVM and is asserted by
+(37 scenarios) runs the real Jupiter v6 / Whirlpool / Phoenix Eternal+Ember+Hawkeye binaries in LiteSVM and is asserted by
 `cd harness && cargo test`. The guard is deployed on devnet (bytes verified equal to the evidence hash). What remains is the
 product surface (frontend + hosted evidence-replay/sandbox on Vercel + Cloudflare), CI, security review and submission material.
 
@@ -27,7 +27,7 @@ product surface (frontend + hosted evidence-replay/sandbox on Vercel + Cloudflar
 | Git identity/attribution policy, hooks, CI policy workflow | `scripts/*`, `.githooks/`, `.github/workflows/policy.yml`; all commits PAPITO-only |
 | Guard v1→v3 (frame verification, exact legs, price bound, combined-cost equity floor/ceiling, receipt v2) | `programs/heddle-guard`, `crates/heddle-ix`; `harness/tests/guarded_unwind.rs` |
 | Accounting spec validated against real binaries | `docs/ACCOUNTING.md`, `harness/tests/accounting.rs` (4 tests) |
-| Comparative proof A/B/C, 34 scenarios, 11/11 frame attacks rejected, guard-vs-host cross-check (25 readings) | `docs/PROOF.md`, `evidence/`, `harness/tests/scenarios.rs` (deterministic regeneration) |
+| Comparative proof A/B/C, 37 scenarios, 14/14 frame attacks rejected, guard-vs-host cross-check (25 readings) | `docs/PROOF.md`, `evidence/`, `harness/tests/scenarios.rs` (deterministic regeneration) |
 | Devnet deployment of the frozen guard | `docs/PROOF.md` §6 |
 | Directives ledger M01–M11, design (one 5-step journey) | `docs/DIRECTIVES.md`, `docs/DESIGN.md` |
 
@@ -37,7 +37,7 @@ product surface (frontend + hosted evidence-replay/sandbox on Vercel + Cloudflar
 | 1 | Solves established user problem (leg risk of unwinding a spot+perp hedge) | PASS | scenarios `perp-partial-fill`, `perp-no-fill`: separate txs leave an exposure leak; documented in PROOF.md |
 | 2 | Core workflow end to end | PASS (litesvm-local) | `guarded_unwind.rs`; UI end-to-end tracked in #10/#13 |
 | 3 | Phoenix + Jupiter genuinely integrated & tested | PASS (litesvm-local) | real mainnet binaries, sha-pinned `fixtures/programs.lock.json`; one 4-SOL Whirlpool route |
-| 4 | Guarantee enforced on-chain | PASS | guard program; 11/11 bypass attempts rejected |
+| 4 | Guarantee enforced on-chain | PASS | guard program; 14/14 bypass attempts rejected |
 | 5 | Successful tx achieves authorised changes | PASS | receipts; exact-delta checks; cross-check test |
 | 6 | Incomplete execution cannot violate invariant | PASS | C: 0 unauthorised commits in 13 invalid scenarios |
 | 7 | Competitive advantage reproducible and honest | PASS | PROOF.md incl. ties and Heddle's 2 false rejections + cost in CU/bytes |

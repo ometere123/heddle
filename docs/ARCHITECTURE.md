@@ -15,7 +15,7 @@
 
 | Path | Role |
 |---|---|
-| `programs/heddle-guard` | The on-chain verifier (pinocchio, no_std, stateless, 42,472 B). The only program we deploy. |
+| `programs/heddle-guard` | The on-chain verifier (pinocchio, no_std, stateless, 43,720 B). The only program we deploy. |
 | `crates/heddle-ix` | Shared wire format: `Params` v3 (164 B), `PreRecord` (96 B), `Receipt` v2 (192 B), `GuardError` 6000–6030, program ids. |
 | `harness/` | LiteSVM world with the **real mainnet binaries** (Phoenix Eternal/Ember/Hawkeye/Flight/Flicker, Jupiter v6, Whirlpool); accounting tests, guarded unwind, the A/B/C scenario engine, evidence writer. |
 | `evidence/` | Generated, committed proof (`heddle.evidence/2`), golden vectors for SDK conformance, per-lane program logs. |
@@ -28,7 +28,7 @@
 * **Stateless.** No PDA, no rent. `Post` carries one byte; it takes its parameters from the unique `Pre` found through the
   instructions sysvar. `Pre` and `Post` have identical account lists.
 * **Frame (verified at Pre).** Top-level only; exactly one `Pre`, exactly one `Post`, `Post` last; only ComputeBudget before
-  `Pre`; between them only an allow-list (one Jupiter route over the user's accounts, one reduce-only IOC Phoenix market
+  `Pre`; between them only an allow-list (one parsed Jupiter route — user signer, wSOL source, quote destination, exact `in_amount`, no platform fee — one reduce-only IOC Phoenix market
   order for this trader/market within the price bound, SPL SyncNative/CloseAccount, ATA create, a System transfer user →
   own wSOL account). Anything else is `DisallowedInstruction`; a second swap is `SpotLegMismatch`.
 * **Account binding.** Signer = the Phoenix trader's authority; spot/quote accounts are the signer's canonical associated token

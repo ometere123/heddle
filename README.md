@@ -7,7 +7,7 @@ the same size of the short. Done as two transactions, one can land without the o
 only means each instruction returned `Ok` — a reduce-only IOC order can fill 40 lots of 400 and still succeed, leaving you
 exposed, and neither venue can enforce a limit on the **combined** cost of the two legs.
 
-**What Heddle does.** One transaction carries your authorisation and an on-chain guard (`heddle-guard`, 42,472 bytes,
+**What Heddle does.** One transaction carries your authorisation and an on-chain guard (`heddle-guard`, 43,720 bytes,
 stateless). After the Jupiter swap and the Phoenix reduce-only order, the guard re-reads the live accounts and reverts
 unless all three conditions you approved hold:
 
@@ -23,7 +23,7 @@ It fixes *execution leg risk*. It does **not** remove market, funding, liquidati
 
 The same intent runs in three lanes against the **real mainnet binaries** of Jupiter v6, Orca Whirlpool and Phoenix
 (Eternal, Ember, Hawkeye) inside LiteSVM: **A** separate transactions, **B** one atomic transaction with the strongest native
-per-leg limits, **C** Heddle. 34 scenarios (23 like-for-like, 11 attacks on the guard itself):
+per-leg limits, **C** Heddle. 37 scenarios (23 like-for-like, 14 attacks on the guard itself):
 
 | | valid unwinds completed | unauthorised outcomes committed |
 |---|---|---|
@@ -44,7 +44,7 @@ Phoenix or Jupiter, so unwinds run in the LiteSVM replay. Mainnet execution is d
 ```bash
 scripts/bootstrap-toolchain.sh && source ~/toolchain/env.sh
 cd programs/heddle-guard && cargo build-sbf          # guard → target/deploy/heddle_guard.so
-cd ../../harness && cargo test                       # accounting, guarded unwind, refresh, 34 scenarios (~2 min)
+cd ../../harness && cargo test                       # accounting, guarded unwind, refresh, 37 scenarios (~2 min)
 cargo run --bin run_scenarios                        # regenerates ../evidence
 cd ../web && pnpm install && pnpm dev                # the app (reads ../evidence)
 ```

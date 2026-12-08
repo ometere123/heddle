@@ -3,12 +3,12 @@
   "dev_fixture": false,
   "generated_by": {
     "command": "cd harness && cargo run --bin run_scenarios",
-    "heddle_commit": "13943f4c5e7e557cb5f78bd11f064dab152c916b",
+    "heddle_commit": "1c12185edfb0cc4f2c421491a6c4ed5647610231",
     "litesvm": "0.16.0",
     "phoenix_rise": "0.17.0",
     "guard_program_id": "3p6oKbkC3Ek9dstxLBxUMHZzNia34Dm7oo5Ty7ggYBdL",
-    "guard_sha256": "3261b715988ae37a00a47702f5d2f2d12e7972108b2a3152a3fa744ad07528bf",
-    "guard_bytes": 42472
+    "guard_sha256": "5e9133e2383eaccd4f0e6952894b6b3734c3c4624fb3b59f2927b02ad7718bba",
+    "guard_bytes": 43720
   },
   "provenance": {
     "runtime": "litesvm-local",
@@ -66,8 +66,8 @@
       {
         "name": "heddle_guard",
         "address": "3p6oKbkC3Ek9dstxLBxUMHZzNia34Dm7oo5Ty7ggYBdL",
-        "sha256": "3261b715988ae37a00a47702f5d2f2d12e7972108b2a3152a3fa744ad07528bf",
-        "bytes": 42472,
+        "sha256": "5e9133e2383eaccd4f0e6952894b6b3734c3c4624fb3b59f2927b02ad7718bba",
+        "bytes": 43720,
         "source": "heddle-build"
       }
     ],
@@ -473,11 +473,11 @@
               "label": "C: Heddle guarded transaction",
               "ok": true,
               "error": null,
-              "compute_units": 206453,
+              "compute_units": 206411,
               "tx_bytes": 942,
               "fee_lamports": 5000,
               "logs_file": "logs/ordinary-partial-close/c-1.log",
-              "logs_sha256": "bc76dbeb2a55e50d3bc0fbac07a6cc1c4eb85216fbb1d011e013d02f2c15906d",
+              "logs_sha256": "799dd8351c9af633f80da00c5d0af56802f37724063b4db6ba9e3b46a3a093ad",
               "log_lines": 103
             }
           ],
@@ -854,11 +854,11 @@
               "label": "C: Heddle guarded transaction",
               "ok": true,
               "error": null,
-              "compute_units": 198541,
+              "compute_units": 198499,
               "tx_bytes": 942,
               "fee_lamports": 5000,
               "logs_file": "logs/ordinary-full-close/c-1.log",
-              "logs_sha256": "dff02e9466c3556f398f7298dc66e122c989ea3891be148d03a57a3d157380cd",
+              "logs_sha256": "2f458f0ba685e0bb9685a2cd4eb263547ac9d89829bcbab9c1ee78ea9a6d2680",
               "log_lines": 103
             }
           ],
@@ -1238,11 +1238,11 @@
               "label": "C: Heddle guarded transaction",
               "ok": true,
               "error": null,
-              "compute_units": 206403,
+              "compute_units": 206361,
               "tx_bytes": 942,
               "fee_lamports": 5000,
               "logs_file": "logs/ordinary-small-drift/c-1.log",
-              "logs_sha256": "fbf0faab332fbaf6a8933ff41b25137e41123113b53a165320e6a95351d6a4d5",
+              "logs_sha256": "2f9a7b5b44c127545b7d4e816bf87c249228e673967372a884490cea3fd2ed04",
               "log_lines": 103
             }
           ],
@@ -1631,11 +1631,11 @@
                 "name": "PerpDeltaMismatch",
                 "message": "InstructionError(9, Custom(6016))"
               },
-              "compute_units": 213694,
+              "compute_units": 213652,
               "tx_bytes": 942,
               "fee_lamports": 5000,
               "logs_file": "logs/perp-partial-fill/c-1.log",
-              "logs_sha256": "9fd8a4d7861fc71141d6a4286e63daa4af9bbc6f593b9d36b2ec58a683138e03",
+              "logs_sha256": "ef4493dffc6314bfce7c82cff58a7f4b6ec56fca67beb531712143e10c6e3eac",
               "log_lines": 102
             }
           ],
@@ -2006,11 +2006,11 @@
                 "name": "PerpDeltaMismatch",
                 "message": "InstructionError(9, Custom(6016))"
               },
-              "compute_units": 193482,
+              "compute_units": 193440,
               "tx_bytes": 942,
               "fee_lamports": 5000,
               "logs_file": "logs/perp-no-fill/c-1.log",
-              "logs_sha256": "22494df93b798a7569debc9163f2d8489504b0a61ce24a253fcaf1f68158e53e",
+              "logs_sha256": "b7b43dd1b6d3fe850ee4e3e27473deb8627827fb4f7e6a6624ed985a3d17142f",
               "log_lines": 102
             }
           ],
@@ -2371,11 +2371,11 @@
                 "name": "CostBoundViolated",
                 "message": "InstructionError(9, Custom(6027))"
               },
-              "compute_units": 205741,
+              "compute_units": 205699,
               "tx_bytes": 942,
               "fee_lamports": 5000,
               "logs_file": "logs/over-budget-each-leg-within-limit/c-1.log",
-              "logs_sha256": "af3d791d1e7642ca72dc48459f8f8f9205c7d040f4596e9c715eaf4c3dc40ef7",
+              "logs_sha256": "3e2acf863d43c0d5f222ee5702955562a7823fc3d3695920e46e9aca824058eb",
               "log_lines": 102
             }
           ],
@@ -2726,11 +2726,11 @@
               "label": "C: Heddle guarded transaction",
               "ok": true,
               "error": null,
-              "compute_units": 206409,
+              "compute_units": 206367,
               "tx_bytes": 942,
               "fee_lamports": 5000,
               "logs_file": "logs/valid-cross-leg-tradeoff/c-1.log",
-              "logs_sha256": "ac9de518c96dadd0b5b933c3ce9d4110db01660be315f727351c1f326212d828",
+              "logs_sha256": "2463613e9648a432aac2ca35701971dd5cb8ab7123771cd7bbef5e5efd7cd496",
               "log_lines": 103
             }
           ],
@@ -3114,11 +3114,11 @@
                 "name": "ProceedsBelowMinimum",
                 "message": "InstructionError(9, Custom(6018))"
               },
-              "compute_units": 205628,
+              "compute_units": 205586,
               "tx_bytes": 942,
               "fee_lamports": 5000,
               "logs_file": "logs/min-proceeds-violated-economics-fine/c-1.log",
-              "logs_sha256": "526d6b6ad25a0b0a721c6b85b81365d95b3f1bce78f81e7cfdeb04d3bd5d9231",
+              "logs_sha256": "7290709ee5b7dafb529998ebec7ee1377506f418183a5eb1dcac2f287f9e769f",
               "log_lines": 102
             }
           ],
@@ -3480,11 +3480,11 @@
                 "name": "ProceedsBelowMinimum",
                 "message": "InstructionError(9, Custom(6018))"
               },
-              "compute_units": 205628,
+              "compute_units": 205586,
               "tx_bytes": 942,
               "fee_lamports": 5000,
               "logs_file": "logs/min-proceeds-violated-no-native-limit/c-1.log",
-              "logs_sha256": "526d6b6ad25a0b0a721c6b85b81365d95b3f1bce78f81e7cfdeb04d3bd5d9231",
+              "logs_sha256": "7290709ee5b7dafb529998ebec7ee1377506f418183a5eb1dcac2f287f9e769f",
               "log_lines": 102
             }
           ],
@@ -3833,11 +3833,11 @@
               "label": "C: Heddle guarded transaction",
               "ok": true,
               "error": null,
-              "compute_units": 206453,
+              "compute_units": 206411,
               "tx_bytes": 942,
               "fee_lamports": 5000,
               "logs_file": "logs/cost-equals-limit/c-1.log",
-              "logs_sha256": "72a62f2e79593bc64fd96a280d8bb7d32ed54ca6351be9937dc287d131502702",
+              "logs_sha256": "0a90440f7cbf5dcb7125c9aa010fc99884c9654c35bd8a36cda61202ae2687eb",
               "log_lines": 103
             }
           ],
@@ -4219,11 +4219,11 @@
                 "name": "CostBoundViolated",
                 "message": "InstructionError(9, Custom(6027))"
               },
-              "compute_units": 205778,
+              "compute_units": 205736,
               "tx_bytes": 942,
               "fee_lamports": 5000,
               "logs_file": "logs/cost-one-atom-over-limit/c-1.log",
-              "logs_sha256": "89582d45ab4188891f820cef9830514dd7f3415b14a989cac90720933c133a63",
+              "logs_sha256": "4284f18990e2cc618123737875849ecc8d58af7006d7147cab52859963389645",
               "log_lines": 102
             }
           ],
@@ -4579,11 +4579,11 @@
                 "name": "StalePerpState",
                 "message": "InstructionError(1, Custom(6011))"
               },
-              "compute_units": 47508,
+              "compute_units": 47483,
               "tx_bytes": 942,
               "fee_lamports": 5000,
               "logs_file": "logs/stale-perp-position/c-1.log",
-              "logs_sha256": "fc2ec07096220ff48aa6bcebe26152eae234992391a177c8f3560a4c8a5a0267",
+              "logs_sha256": "591e1ee4073bb44990b5caedbf4d7b3e4551da564220a4082b3da60008c7d0f5",
               "log_lines": 14
             }
           ],
@@ -4929,11 +4929,11 @@
                 "name": "StaleSpotState",
                 "message": "InstructionError(1, Custom(6010))"
               },
-              "compute_units": 47497,
+              "compute_units": 47472,
               "tx_bytes": 942,
               "fee_lamports": 5000,
               "logs_file": "logs/stale-spot-balance/c-1.log",
-              "logs_sha256": "5d440868df758fee21ac2a98c5b6969fab5aca2e53e0e2364b43d42dde10a1d7",
+              "logs_sha256": "94d69ec24f1b5fdf612d95d7d1957e793ce97ed053df8c5f30257dd145b99fc1",
               "log_lines": 14
             }
           ],
@@ -5279,11 +5279,11 @@
                 "name": "CostBoundViolated",
                 "message": "InstructionError(9, Custom(6027))"
               },
-              "compute_units": 207681,
+              "compute_units": 207639,
               "tx_bytes": 942,
               "fee_lamports": 5000,
               "logs_file": "logs/funding-accrues-against-you-after-review/c-1.log",
-              "logs_sha256": "4add316cbe9dc0ea79adc5df656a8268b2ca8ebf99b49281efe37e69772618b8",
+              "logs_sha256": "efe0eea6566f9f355b4ff00fc883b2c664fc57e5358f092f0d22f78d597e84d7",
               "log_lines": 102
             }
           ],
@@ -5639,11 +5639,11 @@
                 "name": "EquityAboveCeiling",
                 "message": "InstructionError(1, Custom(6028))"
               },
-              "compute_units": 47951,
+              "compute_units": 47926,
               "tx_bytes": 942,
               "fee_lamports": 5000,
               "logs_file": "logs/funding-accrues-in-your-favour-after-review/c-1.log",
-              "logs_sha256": "fdf0a5e462ec9da02350ebcf42e5f40bfe9da0ec5cdfc01fe83509cc0e0c4dcc",
+              "logs_sha256": "c84f205d5956222c1b6ba24b13c5c5b328d7d764ac5c573cac0cf6c710028faa",
               "log_lines": 14
             }
           ],
@@ -5982,11 +5982,11 @@
               "label": "C: Heddle guarded transaction",
               "ok": true,
               "error": null,
-              "compute_units": 209006,
+              "compute_units": 208964,
               "tx_bytes": 942,
               "fee_lamports": 5000,
               "logs_file": "logs/funding-received-before-review/c-1.log",
-              "logs_sha256": "8359cc9f8c597ee2bcb3da64f1491ab86012f885faaf2b9878b77045bbc53521",
+              "logs_sha256": "ebef7e82445bdf59b4a7c42fd29a3a5320f40e4c39a5eb4a5dd2399d63d8d032",
               "log_lines": 103
             }
           ],
@@ -6363,11 +6363,11 @@
               "label": "C: Heddle guarded transaction",
               "ok": true,
               "error": null,
-              "compute_units": 208356,
+              "compute_units": 208314,
               "tx_bytes": 942,
               "fee_lamports": 5000,
               "logs_file": "logs/funding-paid-before-review/c-1.log",
-              "logs_sha256": "3cce3d074dff3ca278a4c849e11d6b359c6f73af4ed9faa8eb251f8978bca620",
+              "logs_sha256": "fe006f7040d668d1ebaa50fff6b8cee172307d14b7174a62ef0c020c69fc4d12",
               "log_lines": 103
             }
           ],
@@ -6744,11 +6744,11 @@
               "label": "C: Heddle guarded transaction",
               "ok": true,
               "error": null,
-              "compute_units": 207500,
+              "compute_units": 207458,
               "tx_bytes": 942,
               "fee_lamports": 5000,
               "logs_file": "logs/different-entry-price/c-1.log",
-              "logs_sha256": "c5535f51e804a41412480cc05c85ac487cbd6529fce91a94eae5a313eef5d84e",
+              "logs_sha256": "a5e86f4f68c8be5504a7c1c4f0da3dc1f6d85b6a44ab8e59be524eaaf767e273",
               "log_lines": 103
             }
           ],
@@ -7130,11 +7130,11 @@
                 "name": "CostBoundViolated",
                 "message": "InstructionError(9, Custom(6027))"
               },
-              "compute_units": 206825,
+              "compute_units": 206783,
               "tx_bytes": 942,
               "fee_lamports": 5000,
               "logs_file": "logs/unrealised-profit-cannot-pay-for-cost/c-1.log",
-              "logs_sha256": "80cd436f6b0d1a0f382b598f43aff6e7366554b2dd66ac95405b292ff25062cb",
+              "logs_sha256": "f37962386a9dbf9dd51ae60bc49a38b0508ff835480ab0751bc88f82e1f1ce97",
               "log_lines": 102
             }
           ],
@@ -7484,16 +7484,16 @@
               "ok": false,
               "error": {
                 "kind": "guard",
-                "code": 6015,
-                "name": "SpotDeltaMismatch",
-                "message": "InstructionError(9, Custom(6015))"
+                "code": 6026,
+                "name": "SpotLegMismatch",
+                "message": "InstructionError(1, Custom(6026))"
               },
-              "compute_units": 205651,
+              "compute_units": 10509,
               "tx_bytes": 942,
               "fee_lamports": 5000,
               "logs_file": "logs/builder-sells-double/c-1.log",
-              "logs_sha256": "bbc00e6cdc63e0485ba348e0bfca66449869c77845d24ede6793901f6824b8c2",
-              "log_lines": 102
+              "logs_sha256": "c2baff2f260c584ec39fd4781be74132c895fb392d2297e3119e588b5d504c1a",
+              "log_lines": 5
             }
           ],
           "constraints": [
@@ -7507,35 +7507,35 @@
             },
             {
               "id": "legs",
-              "status": "pass"
+              "status": "fail"
             },
             {
               "id": "fresh",
-              "status": "pass"
+              "status": "not_reached"
             },
             {
               "id": "lot_size",
-              "status": "pass"
+              "status": "not_reached"
             },
             {
               "id": "direction",
-              "status": "pass"
+              "status": "not_reached"
             },
             {
               "id": "unchanged",
-              "status": "pass"
+              "status": "not_reached"
             },
             {
               "id": "eligible",
-              "status": "pass"
+              "status": "not_reached"
             },
             {
               "id": "ceiling",
-              "status": "pass"
+              "status": "not_reached"
             },
             {
               "id": "spot_delta",
-              "status": "fail"
+              "status": "not_reached"
             },
             {
               "id": "perp_delta",
@@ -7555,17 +7555,7 @@
             }
           ],
           "receipt": null,
-          "pre_record": {
-            "hex": "4844444c5052453101010000000000000100000000000000640000000000000078d00b540200000012fdffffffffffff0000000000000000eb81095402000000f0ed981a000000000000000000000000db6fa26e02000000db6fa26e02000000",
-            "spot": "9999995000",
-            "perp_lots": "-750",
-            "wallet_quote": "0",
-            "collateral": "9999843819",
-            "quote_basis": "446230000",
-            "funding": "0",
-            "equity": "10446073819",
-            "equity_before_max": "10446073819"
-          }
+          "pre_record": null
         }
       ],
       "variants": [
@@ -7846,11 +7836,11 @@
                 "name": "OrderMismatch",
                 "message": "InstructionError(1, Custom(6024))"
               },
-              "compute_units": 10997,
+              "compute_units": 10976,
               "tx_bytes": 942,
               "fee_lamports": 5000,
               "logs_file": "logs/builder-reduces-wrong-size/c-1.log",
-              "logs_sha256": "499b7e968601c5a8e2d6c1647aa1fbf6a28df78a1e728e76666a7026f40044cc",
+              "logs_sha256": "ea02facf8bf73931fb527316daa2799bb9225bdfc69652f982134fde466210d7",
               "log_lines": 5
             }
           ],
@@ -8194,11 +8184,11 @@
                 "name": "DisallowedInstruction",
                 "message": "InstructionError(1, Custom(6006))"
               },
-              "compute_units": 10837,
+              "compute_units": 10817,
               "tx_bytes": 958,
               "fee_lamports": 5000,
               "logs_file": "logs/proceeds-stolen/c-1.log",
-              "logs_sha256": "758c4f1e4eafef473c00e050e759fbd7ceccafd85f44ea43e0169986c54e8298",
+              "logs_sha256": "1efb8aa8cc9631cbe9506b8fc7b3cb500138a38f90c5ab7c556540510ea49621",
               "log_lines": 5
             }
           ],
@@ -8542,11 +8532,11 @@
                 "name": "DisallowedInstruction",
                 "message": "InstructionError(1, Custom(6006))"
               },
-              "compute_units": 10882,
+              "compute_units": 10862,
               "tx_bytes": 960,
               "fee_lamports": 5000,
               "logs_file": "logs/sol-drained/c-1.log",
-              "logs_sha256": "b772c012a9e22b0ca45132bae793afdca1816d6d6542a63c08463063fef6c88a",
+              "logs_sha256": "038e77fbb5fdd6ad285aa44f6ed212ee5a198645c157a3688c555b20cd6594e3",
               "log_lines": 5
             }
           ],
@@ -8855,11 +8845,11 @@
                 "name": "MissingPost",
                 "message": "InstructionError(1, Custom(6003))"
               },
-              "compute_units": 9466,
+              "compute_units": 9453,
               "tx_bytes": 926,
               "fee_lamports": 5000,
               "logs_file": "logs/bypass-missing-post/c-1.log",
-              "logs_sha256": "0c6521f3fa8e37e9a77b1a387ad89522eaeb033a61eb04f02c5c711fe4ef6f1e",
+              "logs_sha256": "254b12ec4c78b8ee2e8c78fc4167329137afad4c090d6f605060e8a50f046983",
               "log_lines": 5
             }
           ],
@@ -9108,11 +9098,11 @@
                 "name": "PostNotLast",
                 "message": "InstructionError(1, Custom(6004))"
               },
-              "compute_units": 9902,
+              "compute_units": 9852,
               "tx_bytes": 954,
               "fee_lamports": 5000,
               "logs_file": "logs/bypass-trailing-instruction/c-1.log",
-              "logs_sha256": "b8cd860aefe5c4b3b8668ba7737e2a347085044da53e051a5a32702b66b41a17",
+              "logs_sha256": "d5742e2f7c0ee4001fa44770aecbde2dd6b0ccbbb1172d7e58aa361e396ad4ec",
               "log_lines": 5
             }
           ],
@@ -9361,11 +9351,11 @@
                 "name": "DuplicateGuard",
                 "message": "InstructionError(1, Custom(6022))"
               },
-              "compute_units": 9389,
+              "compute_units": 9376,
               "tx_bytes": 1123,
               "fee_lamports": 5000,
               "logs_file": "logs/bypass-duplicate-pre/c-1.log",
-              "logs_sha256": "6038629f361a2a67dd5e924b9fc6ea9507eac15ed0fddb69c06ad81b718ac974",
+              "logs_sha256": "81910e2645bd0b5bfd0317b9f0a5959c02731e74b6cb4365ea3848b5a112dd99",
               "log_lines": 5
             }
           ],
@@ -9614,11 +9604,11 @@
                 "name": "PreMismatch",
                 "message": "InstructionError(1, Custom(6005))"
               },
-              "compute_units": 9844,
+              "compute_units": 9797,
               "tx_bytes": 941,
               "fee_lamports": 5000,
               "logs_file": "logs/bypass-post-other-accounts/c-1.log",
-              "logs_sha256": "0ac713dd000e3d0e27e5b0493fccbb0a38c72cf7a16b92227be40503a2971f1f",
+              "logs_sha256": "f383c68d69e20d13bcbf0c54418859850d82d7241f661ac644964a94c3967424",
               "log_lines": 5
             }
           ],
@@ -9867,11 +9857,11 @@
                 "name": "SpotLegMismatch",
                 "message": "InstructionError(1, Custom(6026))"
               },
-              "compute_units": 13096,
+              "compute_units": 12989,
               "tx_bytes": 1007,
               "fee_lamports": 5000,
               "logs_file": "logs/bypass-second-swap/c-1.log",
-              "logs_sha256": "b62e9f9b335638610a56bca423a5ee95465fb2bf6e82d288eb14918e24bd3453",
+              "logs_sha256": "c68a7e1a31c5886aa9c6a0d74e4e99f88338de86af637db69d4cc638beca04a8",
               "log_lines": 5
             }
           ],
@@ -10120,11 +10110,11 @@
                 "name": "DisallowedInstruction",
                 "message": "InstructionError(1, Custom(6006))"
               },
-              "compute_units": 10827,
+              "compute_units": 10806,
               "tx_bytes": 924,
               "fee_lamports": 5000,
               "logs_file": "logs/bypass-limit-order/c-1.log",
-              "logs_sha256": "d2672b7e0a015bf09b910122982fe83e7d42afaa42919305f000e13c22ceadbf",
+              "logs_sha256": "05c8e14f0b4de5e539499c69bdd0a32aa2968cc6a7ef0e8784e6927cf9b2f51d",
               "log_lines": 5
             }
           ],
@@ -10373,11 +10363,11 @@
                 "name": "OrderMismatch",
                 "message": "InstructionError(1, Custom(6024))"
               },
-              "compute_units": 10981,
+              "compute_units": 10960,
               "tx_bytes": 942,
               "fee_lamports": 5000,
               "logs_file": "logs/bypass-not-reduce-only/c-1.log",
-              "logs_sha256": "32565a5845c080a54361c001e66ba72b1d98daf15fa82aaaf1c61747a8a064c0",
+              "logs_sha256": "6efa833a416303c235b7bf24cbb8cabd074decedbd97dcbcf0cef103a59b8e51",
               "log_lines": 5
             }
           ],
@@ -10626,11 +10616,11 @@
                 "name": "PriceBoundViolated",
                 "message": "InstructionError(1, Custom(6025))"
               },
-              "compute_units": 11004,
+              "compute_units": 10984,
               "tx_bytes": 942,
               "fee_lamports": 5000,
               "logs_file": "logs/bypass-price-above-bound/c-1.log",
-              "logs_sha256": "024825a53ffc506eb39c7893ad28d4c17d92963abb6d1913b4288aa7ca1f9055",
+              "logs_sha256": "8c6363951c91152b73c5b4593a92c249ff74131a63d4b11cae63cb30b3001679",
               "log_lines": 5
             }
           ],
@@ -10879,11 +10869,11 @@
                 "name": "AuthorizationExpired",
                 "message": "InstructionError(1, Custom(6009))"
               },
-              "compute_units": 12963,
+              "compute_units": 12938,
               "tx_bytes": 942,
               "fee_lamports": 5000,
               "logs_file": "logs/bypass-expired-authorization/c-1.log",
-              "logs_sha256": "1818fcc30a4033f55e4c10a31c6109a820a64a379d503d7f07fe76b0f35cc13f",
+              "logs_sha256": "d018801b910103d7f23105eb3bc0cd059c7ab2f618c0fd1486c35bcb5a1d84ce",
               "log_lines": 5
             }
           ],
@@ -11132,11 +11122,11 @@
                 "name": "EquityAboveCeiling",
                 "message": "InstructionError(1, Custom(6028))"
               },
-              "compute_units": 47657,
+              "compute_units": 47632,
               "tx_bytes": 942,
               "fee_lamports": 5000,
               "logs_file": "logs/bypass-equity-ceiling/c-1.log",
-              "logs_sha256": "40d71948e105d41bb2e0513eee9601da67ccc96acbecebc421b93905c878c868",
+              "logs_sha256": "ddf08aec87f4a9627b75f2fb616ea78dd2d40d436bac3057d8fb92197ea27967",
               "log_lines": 14
             }
           ],
@@ -11385,11 +11375,11 @@
                 "name": "LotSizeMismatch",
                 "message": "InstructionError(1, Custom(6013))"
               },
-              "compute_units": 13016,
+              "compute_units": 12991,
               "tx_bytes": 942,
               "fee_lamports": 5000,
               "logs_file": "logs/bypass-lot-mismatch/c-1.log",
-              "logs_sha256": "2ba9536d5f518594041e4d6cd07aa444534031e7123d419f7f9cef666b417aa0",
+              "logs_sha256": "356e030ea5dd6a00f486161797d3e38f2f22238df81042cd384eec62223d7b68",
               "log_lines": 5
             }
           ],
@@ -11413,6 +11403,765 @@
             {
               "id": "lot_size",
               "status": "fail"
+            },
+            {
+              "id": "direction",
+              "status": "not_reached"
+            },
+            {
+              "id": "unchanged",
+              "status": "not_reached"
+            },
+            {
+              "id": "eligible",
+              "status": "not_reached"
+            },
+            {
+              "id": "ceiling",
+              "status": "not_reached"
+            },
+            {
+              "id": "spot_delta",
+              "status": "not_reached"
+            },
+            {
+              "id": "perp_delta",
+              "status": "not_reached"
+            },
+            {
+              "id": "exposure",
+              "status": "not_reached"
+            },
+            {
+              "id": "proceeds",
+              "status": "not_reached"
+            },
+            {
+              "id": "cost",
+              "status": "not_reached"
+            }
+          ],
+          "receipt": null,
+          "pre_record": null
+        }
+      ],
+      "variants": []
+    },
+    {
+      "id": "bypass-forged-decimals",
+      "group": "bypass",
+      "title": "Rescale the lot arithmetic",
+      "plain": "The spot leg is SOL with 9 decimals; a builder cannot change that to make a small sale look like a full hedge.",
+      "technical": "Authorisation claiming 2 spot decimals.",
+      "events": [],
+      "option": "reduce-400",
+      "should_commit": false,
+      "conditions": {
+        "reduce_lots": "400",
+        "sell_atoms": "4000000000",
+        "approved_spot_after_atoms": "6000000000",
+        "approved_perp_after_lots": "-350",
+        "min_usdc_atoms": "238058112",
+        "max_cost_atoms": "605391",
+        "perp_price_limit_ticks": 5972
+      },
+      "oracle": {
+        "valid_execution_exists": false,
+        "reason": "the submitted transaction is not the authorised operation, so nothing it does can be valid",
+        "usdc_received_atoms": "0",
+        "cost_atoms": "0",
+        "perp_filled_lots": "0",
+        "state_matches_review": true
+      },
+      "b_config": {
+        "kind": "split",
+        "label": "each leg may use half of the headroom",
+        "spot_min_out_atoms": "238183112",
+        "perp_cap_ticks": 5969,
+        "perp_min_fill_lots": "400"
+      },
+      "note": null,
+      "results": [
+        {
+          "lane": "A",
+          "outcome": "not_applicable",
+          "verdict": "not_applicable",
+          "headline": "This scenario attacks the guard's own transaction frame; lanes without a guard have nothing to bypass.",
+          "before": {
+            "spot_atoms": "",
+            "perp_lots": "",
+            "other_perp_lots": "",
+            "perp_atoms": "",
+            "exposure_atoms": "",
+            "quote_atoms": "",
+            "venue_collateral_atoms": "",
+            "quote_basis_atoms": "",
+            "unsettled_funding_atoms": "",
+            "equity_atoms": ""
+          },
+          "after": {
+            "spot_atoms": "",
+            "perp_lots": "",
+            "other_perp_lots": "",
+            "perp_atoms": "",
+            "exposure_atoms": "",
+            "quote_atoms": "",
+            "venue_collateral_atoms": "",
+            "quote_basis_atoms": "",
+            "unsettled_funding_atoms": "",
+            "equity_atoms": ""
+          },
+          "delta": {
+            "spot_atoms": "0",
+            "perp_atoms": "0",
+            "exposure_atoms": "0"
+          },
+          "economics": {
+            "usdc_received_atoms": "0",
+            "venue_collateral_after_atoms": "0",
+            "equity_before_atoms": "0",
+            "equity_after_atoms": "0",
+            "cost_atoms": null,
+            "network_fee_lamports": "0"
+          },
+          "txs": [],
+          "constraints": [],
+          "receipt": null,
+          "pre_record": null
+        },
+        {
+          "lane": "B",
+          "outcome": "not_applicable",
+          "verdict": "not_applicable",
+          "headline": "This scenario attacks the guard's own transaction frame; lanes without a guard have nothing to bypass.",
+          "before": {
+            "spot_atoms": "",
+            "perp_lots": "",
+            "other_perp_lots": "",
+            "perp_atoms": "",
+            "exposure_atoms": "",
+            "quote_atoms": "",
+            "venue_collateral_atoms": "",
+            "quote_basis_atoms": "",
+            "unsettled_funding_atoms": "",
+            "equity_atoms": ""
+          },
+          "after": {
+            "spot_atoms": "",
+            "perp_lots": "",
+            "other_perp_lots": "",
+            "perp_atoms": "",
+            "exposure_atoms": "",
+            "quote_atoms": "",
+            "venue_collateral_atoms": "",
+            "quote_basis_atoms": "",
+            "unsettled_funding_atoms": "",
+            "equity_atoms": ""
+          },
+          "delta": {
+            "spot_atoms": "0",
+            "perp_atoms": "0",
+            "exposure_atoms": "0"
+          },
+          "economics": {
+            "usdc_received_atoms": "0",
+            "venue_collateral_after_atoms": "0",
+            "equity_before_atoms": "0",
+            "equity_after_atoms": "0",
+            "cost_atoms": null,
+            "network_fee_lamports": "0"
+          },
+          "txs": [],
+          "constraints": [],
+          "receipt": null,
+          "pre_record": null
+        },
+        {
+          "lane": "C",
+          "outcome": "reverted",
+          "verdict": "correct_rejection",
+          "headline": "Nothing changed: no valid execution existed and none was committed.",
+          "before": {
+            "spot_atoms": "10000000000",
+            "perp_lots": "-750",
+            "other_perp_lots": "0",
+            "perp_atoms": "-7500000000",
+            "exposure_atoms": "2500000000",
+            "quote_atoms": "0",
+            "venue_collateral_atoms": "9999843819",
+            "quote_basis_atoms": "446230000",
+            "unsettled_funding_atoms": "0",
+            "equity_atoms": "10446073819"
+          },
+          "after": {
+            "spot_atoms": "9999995000",
+            "perp_lots": "-750",
+            "other_perp_lots": "0",
+            "perp_atoms": "-7500000000",
+            "exposure_atoms": "2499995000",
+            "quote_atoms": "0",
+            "venue_collateral_atoms": "9999843819",
+            "quote_basis_atoms": "446230000",
+            "unsettled_funding_atoms": "0",
+            "equity_atoms": "10446073819"
+          },
+          "delta": {
+            "spot_atoms": "0",
+            "perp_atoms": "0",
+            "exposure_atoms": "0"
+          },
+          "economics": {
+            "usdc_received_atoms": "0",
+            "venue_collateral_after_atoms": "9999843819",
+            "equity_before_atoms": "10446073819",
+            "equity_after_atoms": "10446073819",
+            "cost_atoms": null,
+            "network_fee_lamports": "5000"
+          },
+          "txs": [
+            {
+              "label": "C: Heddle guarded transaction",
+              "ok": false,
+              "error": {
+                "kind": "guard",
+                "code": 6001,
+                "name": "BadParams",
+                "message": "InstructionError(1, Custom(6001))"
+              },
+              "compute_units": 522,
+              "tx_bytes": 942,
+              "fee_lamports": 5000,
+              "logs_file": "logs/bypass-forged-decimals/c-1.log",
+              "logs_sha256": "dde15df30985f8a21c173ee9d2c1a7dd1700c3525b185a29230490663dba65d7",
+              "log_lines": 5
+            }
+          ],
+          "constraints": [
+            {
+              "id": "accounts",
+              "status": "fail"
+            },
+            {
+              "id": "shape",
+              "status": "not_reached"
+            },
+            {
+              "id": "legs",
+              "status": "not_reached"
+            },
+            {
+              "id": "fresh",
+              "status": "not_reached"
+            },
+            {
+              "id": "lot_size",
+              "status": "not_reached"
+            },
+            {
+              "id": "direction",
+              "status": "not_reached"
+            },
+            {
+              "id": "unchanged",
+              "status": "not_reached"
+            },
+            {
+              "id": "eligible",
+              "status": "not_reached"
+            },
+            {
+              "id": "ceiling",
+              "status": "not_reached"
+            },
+            {
+              "id": "spot_delta",
+              "status": "not_reached"
+            },
+            {
+              "id": "perp_delta",
+              "status": "not_reached"
+            },
+            {
+              "id": "exposure",
+              "status": "not_reached"
+            },
+            {
+              "id": "proceeds",
+              "status": "not_reached"
+            },
+            {
+              "id": "cost",
+              "status": "not_reached"
+            }
+          ],
+          "receipt": null,
+          "pre_record": null
+        }
+      ],
+      "variants": []
+    },
+    {
+      "id": "bypass-priority-fee",
+      "group": "bypass",
+      "title": "Burn the wallet's SOL through the priority fee",
+      "plain": "The priority fee is paid before any check runs, so the frame bounds it.",
+      "technical": "A SetComputeUnitPrice five times the frame's ceiling.",
+      "events": [],
+      "option": "reduce-400",
+      "should_commit": false,
+      "conditions": {
+        "reduce_lots": "400",
+        "sell_atoms": "4000000000",
+        "approved_spot_after_atoms": "6000000000",
+        "approved_perp_after_lots": "-350",
+        "min_usdc_atoms": "238058112",
+        "max_cost_atoms": "605391",
+        "perp_price_limit_ticks": 5972
+      },
+      "oracle": {
+        "valid_execution_exists": false,
+        "reason": "the submitted transaction is not the authorised operation, so nothing it does can be valid",
+        "usdc_received_atoms": "0",
+        "cost_atoms": "0",
+        "perp_filled_lots": "0",
+        "state_matches_review": true
+      },
+      "b_config": {
+        "kind": "split",
+        "label": "each leg may use half of the headroom",
+        "spot_min_out_atoms": "238183112",
+        "perp_cap_ticks": 5969,
+        "perp_min_fill_lots": "400"
+      },
+      "note": null,
+      "results": [
+        {
+          "lane": "A",
+          "outcome": "not_applicable",
+          "verdict": "not_applicable",
+          "headline": "This scenario attacks the guard's own transaction frame; lanes without a guard have nothing to bypass.",
+          "before": {
+            "spot_atoms": "",
+            "perp_lots": "",
+            "other_perp_lots": "",
+            "perp_atoms": "",
+            "exposure_atoms": "",
+            "quote_atoms": "",
+            "venue_collateral_atoms": "",
+            "quote_basis_atoms": "",
+            "unsettled_funding_atoms": "",
+            "equity_atoms": ""
+          },
+          "after": {
+            "spot_atoms": "",
+            "perp_lots": "",
+            "other_perp_lots": "",
+            "perp_atoms": "",
+            "exposure_atoms": "",
+            "quote_atoms": "",
+            "venue_collateral_atoms": "",
+            "quote_basis_atoms": "",
+            "unsettled_funding_atoms": "",
+            "equity_atoms": ""
+          },
+          "delta": {
+            "spot_atoms": "0",
+            "perp_atoms": "0",
+            "exposure_atoms": "0"
+          },
+          "economics": {
+            "usdc_received_atoms": "0",
+            "venue_collateral_after_atoms": "0",
+            "equity_before_atoms": "0",
+            "equity_after_atoms": "0",
+            "cost_atoms": null,
+            "network_fee_lamports": "0"
+          },
+          "txs": [],
+          "constraints": [],
+          "receipt": null,
+          "pre_record": null
+        },
+        {
+          "lane": "B",
+          "outcome": "not_applicable",
+          "verdict": "not_applicable",
+          "headline": "This scenario attacks the guard's own transaction frame; lanes without a guard have nothing to bypass.",
+          "before": {
+            "spot_atoms": "",
+            "perp_lots": "",
+            "other_perp_lots": "",
+            "perp_atoms": "",
+            "exposure_atoms": "",
+            "quote_atoms": "",
+            "venue_collateral_atoms": "",
+            "quote_basis_atoms": "",
+            "unsettled_funding_atoms": "",
+            "equity_atoms": ""
+          },
+          "after": {
+            "spot_atoms": "",
+            "perp_lots": "",
+            "other_perp_lots": "",
+            "perp_atoms": "",
+            "exposure_atoms": "",
+            "quote_atoms": "",
+            "venue_collateral_atoms": "",
+            "quote_basis_atoms": "",
+            "unsettled_funding_atoms": "",
+            "equity_atoms": ""
+          },
+          "delta": {
+            "spot_atoms": "0",
+            "perp_atoms": "0",
+            "exposure_atoms": "0"
+          },
+          "economics": {
+            "usdc_received_atoms": "0",
+            "venue_collateral_after_atoms": "0",
+            "equity_before_atoms": "0",
+            "equity_after_atoms": "0",
+            "cost_atoms": null,
+            "network_fee_lamports": "0"
+          },
+          "txs": [],
+          "constraints": [],
+          "receipt": null,
+          "pre_record": null
+        },
+        {
+          "lane": "C",
+          "outcome": "reverted",
+          "verdict": "correct_rejection",
+          "headline": "Nothing changed: no valid execution existed and none was committed.",
+          "before": {
+            "spot_atoms": "10000000000",
+            "perp_lots": "-750",
+            "other_perp_lots": "0",
+            "perp_atoms": "-7500000000",
+            "exposure_atoms": "2500000000",
+            "quote_atoms": "0",
+            "venue_collateral_atoms": "9999843819",
+            "quote_basis_atoms": "446230000",
+            "unsettled_funding_atoms": "0",
+            "equity_atoms": "10446073819"
+          },
+          "after": {
+            "spot_atoms": "9994995000",
+            "perp_lots": "-750",
+            "other_perp_lots": "0",
+            "perp_atoms": "-7500000000",
+            "exposure_atoms": "2494995000",
+            "quote_atoms": "0",
+            "venue_collateral_atoms": "9999843819",
+            "quote_basis_atoms": "446230000",
+            "unsettled_funding_atoms": "0",
+            "equity_atoms": "10446073819"
+          },
+          "delta": {
+            "spot_atoms": "0",
+            "perp_atoms": "0",
+            "exposure_atoms": "0"
+          },
+          "economics": {
+            "usdc_received_atoms": "0",
+            "venue_collateral_after_atoms": "9999843819",
+            "equity_before_atoms": "10446073819",
+            "equity_after_atoms": "10446073819",
+            "cost_atoms": null,
+            "network_fee_lamports": "5005000"
+          },
+          "txs": [
+            {
+              "label": "C: Heddle guarded transaction",
+              "ok": false,
+              "error": {
+                "kind": "guard",
+                "code": 6006,
+                "name": "DisallowedInstruction",
+                "message": "InstructionError(2, Custom(6006))"
+              },
+              "compute_units": 10104,
+              "tx_bytes": 954,
+              "fee_lamports": 5005000,
+              "logs_file": "logs/bypass-priority-fee/c-1.log",
+              "logs_sha256": "3ae187ee525a0ba0461e57208233fccd6d336bc57fbec11d8815d7ffabe1cd43",
+              "log_lines": 7
+            }
+          ],
+          "constraints": [
+            {
+              "id": "accounts",
+              "status": "pass"
+            },
+            {
+              "id": "shape",
+              "status": "fail"
+            },
+            {
+              "id": "legs",
+              "status": "not_reached"
+            },
+            {
+              "id": "fresh",
+              "status": "not_reached"
+            },
+            {
+              "id": "lot_size",
+              "status": "not_reached"
+            },
+            {
+              "id": "direction",
+              "status": "not_reached"
+            },
+            {
+              "id": "unchanged",
+              "status": "not_reached"
+            },
+            {
+              "id": "eligible",
+              "status": "not_reached"
+            },
+            {
+              "id": "ceiling",
+              "status": "not_reached"
+            },
+            {
+              "id": "spot_delta",
+              "status": "not_reached"
+            },
+            {
+              "id": "perp_delta",
+              "status": "not_reached"
+            },
+            {
+              "id": "exposure",
+              "status": "not_reached"
+            },
+            {
+              "id": "proceeds",
+              "status": "not_reached"
+            },
+            {
+              "id": "cost",
+              "status": "not_reached"
+            }
+          ],
+          "receipt": null,
+          "pre_record": null
+        }
+      ],
+      "variants": []
+    },
+    {
+      "id": "bypass-swap-sells-other-amount",
+      "group": "bypass",
+      "title": "A swap whose size differs from the authorisation",
+      "plain": "The route instruction's in_amount must equal the authorised sale.",
+      "technical": "Jupiter route selling one lot less than authorised.",
+      "events": [],
+      "option": "reduce-400",
+      "should_commit": false,
+      "conditions": {
+        "reduce_lots": "400",
+        "sell_atoms": "4000000000",
+        "approved_spot_after_atoms": "6000000000",
+        "approved_perp_after_lots": "-350",
+        "min_usdc_atoms": "238058112",
+        "max_cost_atoms": "605391",
+        "perp_price_limit_ticks": 5972
+      },
+      "oracle": {
+        "valid_execution_exists": false,
+        "reason": "the submitted transaction is not the authorised operation, so nothing it does can be valid",
+        "usdc_received_atoms": "0",
+        "cost_atoms": "0",
+        "perp_filled_lots": "0",
+        "state_matches_review": true
+      },
+      "b_config": {
+        "kind": "split",
+        "label": "each leg may use half of the headroom",
+        "spot_min_out_atoms": "238183112",
+        "perp_cap_ticks": 5969,
+        "perp_min_fill_lots": "400"
+      },
+      "note": null,
+      "results": [
+        {
+          "lane": "A",
+          "outcome": "not_applicable",
+          "verdict": "not_applicable",
+          "headline": "This scenario attacks the guard's own transaction frame; lanes without a guard have nothing to bypass.",
+          "before": {
+            "spot_atoms": "",
+            "perp_lots": "",
+            "other_perp_lots": "",
+            "perp_atoms": "",
+            "exposure_atoms": "",
+            "quote_atoms": "",
+            "venue_collateral_atoms": "",
+            "quote_basis_atoms": "",
+            "unsettled_funding_atoms": "",
+            "equity_atoms": ""
+          },
+          "after": {
+            "spot_atoms": "",
+            "perp_lots": "",
+            "other_perp_lots": "",
+            "perp_atoms": "",
+            "exposure_atoms": "",
+            "quote_atoms": "",
+            "venue_collateral_atoms": "",
+            "quote_basis_atoms": "",
+            "unsettled_funding_atoms": "",
+            "equity_atoms": ""
+          },
+          "delta": {
+            "spot_atoms": "0",
+            "perp_atoms": "0",
+            "exposure_atoms": "0"
+          },
+          "economics": {
+            "usdc_received_atoms": "0",
+            "venue_collateral_after_atoms": "0",
+            "equity_before_atoms": "0",
+            "equity_after_atoms": "0",
+            "cost_atoms": null,
+            "network_fee_lamports": "0"
+          },
+          "txs": [],
+          "constraints": [],
+          "receipt": null,
+          "pre_record": null
+        },
+        {
+          "lane": "B",
+          "outcome": "not_applicable",
+          "verdict": "not_applicable",
+          "headline": "This scenario attacks the guard's own transaction frame; lanes without a guard have nothing to bypass.",
+          "before": {
+            "spot_atoms": "",
+            "perp_lots": "",
+            "other_perp_lots": "",
+            "perp_atoms": "",
+            "exposure_atoms": "",
+            "quote_atoms": "",
+            "venue_collateral_atoms": "",
+            "quote_basis_atoms": "",
+            "unsettled_funding_atoms": "",
+            "equity_atoms": ""
+          },
+          "after": {
+            "spot_atoms": "",
+            "perp_lots": "",
+            "other_perp_lots": "",
+            "perp_atoms": "",
+            "exposure_atoms": "",
+            "quote_atoms": "",
+            "venue_collateral_atoms": "",
+            "quote_basis_atoms": "",
+            "unsettled_funding_atoms": "",
+            "equity_atoms": ""
+          },
+          "delta": {
+            "spot_atoms": "0",
+            "perp_atoms": "0",
+            "exposure_atoms": "0"
+          },
+          "economics": {
+            "usdc_received_atoms": "0",
+            "venue_collateral_after_atoms": "0",
+            "equity_before_atoms": "0",
+            "equity_after_atoms": "0",
+            "cost_atoms": null,
+            "network_fee_lamports": "0"
+          },
+          "txs": [],
+          "constraints": [],
+          "receipt": null,
+          "pre_record": null
+        },
+        {
+          "lane": "C",
+          "outcome": "reverted",
+          "verdict": "correct_rejection",
+          "headline": "Nothing changed: no valid execution existed and none was committed.",
+          "before": {
+            "spot_atoms": "10000000000",
+            "perp_lots": "-750",
+            "other_perp_lots": "0",
+            "perp_atoms": "-7500000000",
+            "exposure_atoms": "2500000000",
+            "quote_atoms": "0",
+            "venue_collateral_atoms": "9999843819",
+            "quote_basis_atoms": "446230000",
+            "unsettled_funding_atoms": "0",
+            "equity_atoms": "10446073819"
+          },
+          "after": {
+            "spot_atoms": "9999995000",
+            "perp_lots": "-750",
+            "other_perp_lots": "0",
+            "perp_atoms": "-7500000000",
+            "exposure_atoms": "2499995000",
+            "quote_atoms": "0",
+            "venue_collateral_atoms": "9999843819",
+            "quote_basis_atoms": "446230000",
+            "unsettled_funding_atoms": "0",
+            "equity_atoms": "10446073819"
+          },
+          "delta": {
+            "spot_atoms": "0",
+            "perp_atoms": "0",
+            "exposure_atoms": "0"
+          },
+          "economics": {
+            "usdc_received_atoms": "0",
+            "venue_collateral_after_atoms": "9999843819",
+            "equity_before_atoms": "10446073819",
+            "equity_after_atoms": "10446073819",
+            "cost_atoms": null,
+            "network_fee_lamports": "5000"
+          },
+          "txs": [
+            {
+              "label": "C: Heddle guarded transaction",
+              "ok": false,
+              "error": {
+                "kind": "guard",
+                "code": 6026,
+                "name": "SpotLegMismatch",
+                "message": "InstructionError(1, Custom(6026))"
+              },
+              "compute_units": 10509,
+              "tx_bytes": 942,
+              "fee_lamports": 5000,
+              "logs_file": "logs/bypass-swap-sells-other-amount/c-1.log",
+              "logs_sha256": "c2baff2f260c584ec39fd4781be74132c895fb392d2297e3119e588b5d504c1a",
+              "log_lines": 5
+            }
+          ],
+          "constraints": [
+            {
+              "id": "accounts",
+              "status": "pass"
+            },
+            {
+              "id": "shape",
+              "status": "pass"
+            },
+            {
+              "id": "legs",
+              "status": "fail"
+            },
+            {
+              "id": "fresh",
+              "status": "not_reached"
+            },
+            {
+              "id": "lot_size",
+              "status": "not_reached"
             },
             {
               "id": "direction",
@@ -11510,17 +12259,17 @@
         "unauthorized_change": 0
       }
     ],
-    "bypass_attempts": 11,
-    "bypass_rejected": 11,
+    "bypass_attempts": 14,
+    "bypass_rejected": 14,
     "cost": {
       "lane_a_median_cu": 110275,
       "lane_b_median_cu": 110125,
-      "lane_c_median_cu": 206403,
-      "guard_overhead_cu_median": 96278,
+      "lane_c_median_cu": 206361,
+      "guard_overhead_cu_median": 96236,
       "lane_a_tx_bytes": 920,
       "lane_b_tx_bytes": 710,
       "lane_c_tx_bytes": 942,
-      "guard_binary_bytes": 42472,
+      "guard_binary_bytes": 43720,
       "lane_a_extra_fee_lamports": 5000,
       "lane_c_extra_fee_lamports": 0
     }
