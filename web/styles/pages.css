@@ -338,6 +338,30 @@
 .options--tight { margin-bottom: 1rem; }
 @media (min-width: 64rem) { .lanes3--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
-.input { display: block; width: 100%; box-sizing: border-box; min-height: 2.75rem; padding: 0.5rem 0.75rem; font: inherit; font-family: var(--font-mono, monospace); font-size: 0.9rem; color: inherit; background: #fffdf8; border: 1px solid currentColor; border-radius: 0.5rem; }
-.input:focus-visible { outline: 3px solid var(--focus, #1d4ed8); outline-offset: 2px; }
-.input[aria-invalid='true'] { border-width: 2px; }
+/* Text field: every colour comes from the theme tokens, so light and dark both stay legible. */
+.input {
+  display: block; width: 100%; box-sizing: border-box; min-height: var(--tap); padding: 0.5rem 0.75rem;
+  font-family: var(--font-mono-stack); font-size: 1rem; /* 16px stops iOS zooming on focus */
+  color: var(--text); background: var(--surface); caret-color: var(--text);
+  border: 1px solid var(--rule-strong); border-radius: var(--r-sm); color-scheme: light dark;
+}
+.input::placeholder { color: var(--text-3); opacity: 1; }
+.input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.input[aria-invalid='true'] { border-color: var(--perp); border-width: 2px; }
+.input:disabled { opacity: 0.6; }
+.input:-webkit-autofill, .input:-webkit-autofill:hover, .input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text); caret-color: var(--text);
+  box-shadow: 0 0 0 100rem var(--surface) inset; transition: background-color 9999s ease-out 0s;
+}
+
+.wallet__row { flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.explore { display: grid; gap: var(--s3); }
+.explore__out { display: grid; gap: var(--s2); }
+.subcard { min-width: 0; overflow-wrap: anywhere; }
+
+.stepper { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2); margin: 0; padding: 0; list-style: none; counter-reset: st; font-size: 0.8rem; color: var(--text-3); }
+.stepper li { counter-increment: st; display: inline-flex; gap: 0.3rem; align-items: center; }
+.stepper li::before { content: counter(st); display: inline-grid; place-items: center; width: 1.3rem; height: 1.3rem; border-radius: 50%; border: 1px solid var(--rule-strong); font-size: 0.7rem; }
+.stepper li.is-done { color: var(--ok-ink); } .stepper li.is-done::before { background: var(--ok-tint); border-color: var(--ok); }
+.stepper li[aria-current='step'] { color: var(--text); font-weight: 650; } .stepper li[aria-current='step']::before { background: var(--text); color: var(--bg); border-color: var(--text); }
+.judge { border-style: dashed; }

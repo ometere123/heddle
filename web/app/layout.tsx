@@ -78,6 +78,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                   <li><Link href="/proof">The proof</Link></li>
                   <li><Link href="/how">How it works</Link></li>
                   <li><Link href="/live">Read-only mainnet view</Link></li>
+                  <li><Link href="/sandbox">Sandbox (simulated funds)</Link></li>
                 </ul>
               </div>
             </div>

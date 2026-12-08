@@ -15,6 +15,9 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Hosted sandbox: native LiteSVM addon stays external; recorded world + pinned program binaries are traced into the functions.
+  serverExternalPackages: ['litesvm'],
+  outputFileTracingIncludes: { '/api/sandbox/*': ['./sandbox-data/**/*'] },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },

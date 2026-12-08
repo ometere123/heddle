@@ -93,3 +93,12 @@ main > section { padding-block: var(--s6); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
 }
+
+/* Narrow phones: four nav links plus the wordmark must fit 360px without clipping. */
+@media (max-width: 30rem) {
+  .site-header .shell { gap: var(--s1); }
+  .brand { font-size: 1.2rem; gap: 0.35rem; flex: none; }
+  .brand svg { width: 1.4rem; height: 1.4rem; }
+  .nav { min-width: 0; }
+  .nav a { padding: 0 0.42rem; font-size: 0.9rem; }
+}
