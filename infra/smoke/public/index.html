@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>heddle-smoke</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem;color:#1b1b1b}code{background:#f2f2f2;padding:.1rem .3rem;border-radius:.2rem}</style>
+</head>
+<body>
+<h1>heddle-smoke</h1>
+<p>Throwaway hosting experiment, not the Heddle product. It answers one question: can the native <code>litesvm</code> package run real SBF programs inside a free-tier Vercel Node.js function?</p>
+<ul>
+<li><a href="/api/litesvm"><code>/api/litesvm</code></a>: loads the compiled Heddle guard and sends it malformed data (expects custom error 6000).</li>
+<li><a href="/api/programs"><code>/api/programs</code></a>: loads the real Phoenix, Jupiter v6 and Whirlpool binaries and measures size, memory and time. Query options: <code>only=</code>, <code>exec=0</code>, <code>snapshot=1</code>, <code>reuse=1</code>.</li>
+</ul>
+<p>Both return JSON. No wallet, no keys, no transactions on any live network.</p>
+</body>
+</html>

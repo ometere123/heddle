@@ -1,0 +1,9 @@
+name = "heddle-edge"
+main = "src/index.ts"
+compatibility_date = "2025-12-01"
+workers_dev = true
+
+[vars]
+# Comma-separated allowed browser origins. "*" is for local development only; set the real site origin before deploying.
+CORS_ORIGINS = "*"
+# Secrets (never in this file): wrangler secret put HELIUS_API_KEY ; wrangler secret put ORBITFLARE_API_KEY
