@@ -3,17 +3,15 @@
 _Last updated: 2026-12-08 ~05:30 UTC. **Deadline: 2026-12-08 21:00 UTC (4:00pm ET).** Submission is the owner's; never done by Claude._
 
 ## State in one paragraph
-The financial mechanism is finished, proven and published: guard v3 (stateless Pre/Post, 43,720 B, sha256 `5e9133e2…18bba`)
+The financial mechanism is finished, proven and published: guard v4 (stateless Pre/Post, 43,720 B, sha256 `5e9133e2…18bba`, deployed to devnet)
 enforces exact position changes, minimum USDC received and a maximum combined unwind cost; the A/B/C comparative suite
 (37 scenarios) runs the real Jupiter v6 / Whirlpool / Phoenix Eternal+Ember+Hawkeye binaries in LiteSVM and is asserted by
-`cd harness && cargo test`. The guard is deployed on devnet (bytes verified equal to the evidence hash). What remains is the
-product surface (frontend + hosted evidence-replay/sandbox on Vercel + Cloudflare), CI, security review and submission material.
+`cd harness && cargo test`. The guard is deployed on devnet (bytes verified equal to the evidence hash). The product surface is deployed on Vercel (Live / Sandbox / Proof); fresh sandbox execution is verified on production via /api/sandbox/selftest. See MORNING-REVIEW.md for the status matrix and owner actions.
 
-## Exact next actions (in order)
-1. Resume agents: frontend F (`web/`, journey + Proof/Compare views from `evidence/evidence.json`), infra I (`infra/smoke`, deployed LiteSVM test).
-2. Refreshed-authorisation path for the two valid executions rejected by funding drift (harness scenarios + UI copy).
-3. Cloudflare Worker (RPC chain Helius → OrbitFlare → public, keys server-side) and Vercel deployment of `web/`; Playwright on the deployed URL.
-4. Financial CI workflow (cargo test + sbf hash check + no-AI-runtime check), SECURITY.md review, MAINNET.md, README, SUBMISSION.md, MORNING-REVIEW.md.
+## Exact next actions
+1. Owner: default branch -> main; final review; submission (MORNING-REVIEW.md §1).
+2. Check GitHub CI result for d90b8a7 (logs not readable from here); fix any residual failure.
+3. Unverified: real Phantom/Solflare wallet flow; production browser run of /sandbox; Cloudflare Worker deploy.
 
 ## Environment facts (verified 2026-12-08)
 - `HELIUS_API_KEY` set; Helius mainnet + devnet RPC answer (HTTP 200). `ORBITFLARE_API_KEY` set; OrbitFlare **devnet** answers, OrbitFlare **mainnet host is refused by the egress allowlist** (reported, not bypassed). Public mainnet/devnet RPC work. Chain: Helius → OrbitFlare → public.
