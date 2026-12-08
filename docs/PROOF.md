@@ -52,6 +52,11 @@ How to read it honestly:
   (adverse → `CostBoundViolated`, favourable → `EquityAboveCeiling`; see `docs/ACCOUNTING.md` §4). Median compute is
   ~206k CU versus ~110k (the guard's own overhead is ~96k CU), the transaction is ~230 bytes larger (942 vs 710), and the
   guard binary is 42,472 bytes.
+* **The two false rejections are recoverable, transparently.** `tests/refresh.rs` replays both drift scenarios: the
+  original authorisation is rejected (`CostBoundViolated` / `EquityAboveCeiling`), the client re-reads the account, shows
+  the user the new numbers, and a **refreshed authorisation** — same quantity, same minimum proceeds, same maximum cost,
+  re-based on the live equity, new nonce, approved again by the user — commits within the unchanged limits. The
+  headline counts above deliberately keep these as rejections.
 * **Ties are real:** ordinary full/partial close, small drift, funding received or paid *before* review, a different entry
   price, and the exact boundary (`cost == limit`) commit in every lane.
 * The counts describe a fixed, deterministic scenario set — a design choice, not market statistics, adoption, or a

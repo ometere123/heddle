@@ -692,6 +692,56 @@ fn run_lane(
     Observed { rv, b, a, sents }
 }
 
+/// What a client does when the guard rejects because the account drifted after review (funding):
+/// it re-reads the account, shows the user the new numbers, and — only once the user approves again —
+/// sends a *refreshed authorisation* with the same quantity, minimum proceeds and maximum cost, re-based
+/// on the live equity and with a new nonce. Nothing is widened silently: the user's limits are unchanged.
+pub struct Refreshed {
+    pub limits: Limits,
+    /// Outcome of the original authorisation (a guard rejection for drift scenarios).
+    pub first: Observed,
+    pub first_error: Option<GuardError>,
+    /// Outcome of the refreshed authorisation, if the first was rejected.
+    pub second: Option<Observed>,
+    pub second_error: Option<GuardError>,
+}
+
+pub fn run_with_refreshed_authorisation(spec: &Spec, route: &Route, cache: &Cache) -> Refreshed {
+    let quote = cache.quote(route, &spec.setup, spec.lots);
+    let probe = Limits::derive(spec, &quote, quote.cost0);
+    let o = run_oracle(spec, route, probe.cap_c);
+    let lim = Limits::derive(spec, &quote, o.b.eq.total - o.a.eq.total);
+    let tune = Tune { spot_min_out: 0, cap_ticks: lim.cap_c, min_fill: 0 };
+
+    let mut w = build_world(route, &spec.setup);
+    let rv = Snap::take(&mut w);
+    let params = w.unwind_params(lim.lots, lim.min_out, spec.valid_for_slots, lim.cap_c, lim.max_cost.max(0));
+    for e in &spec.events {
+        apply_event(&mut w, route, e);
+    }
+    let b = Snap::take(&mut w);
+    let built = build_lane(&mut w, route, &lim, &spec.tamper, "C", tune, &params, 0);
+    let sents = run_txs(&mut w, route, built.groups);
+    let first_error = sents.last().and_then(|(_, s)| s.guard_error);
+    let first_ok = sents.last().map(|(_, s)| s.ok).unwrap_or(false);
+    let a = Snap::take(&mut w);
+    let first = Observed { rv, b, a, sents };
+    if first_ok {
+        return Refreshed { limits: lim, first, first_error, second: None, second_error: None };
+    }
+    // the user re-reviews the live account and approves again
+    let rv2 = Snap::take(&mut w);
+    let mut params2 = w.unwind_params(lim.lots, lim.min_out, spec.valid_for_slots, lim.cap_c, lim.max_cost.max(0));
+    params2.nonce = 2;
+    let b2 = Snap::take(&mut w);
+    let built = build_lane(&mut w, route, &lim, &spec.tamper, "C", tune, &params2, 0);
+    let sents = run_txs(&mut w, route, built.groups);
+    let second_error = sents.last().and_then(|(_, s)| s.guard_error);
+    let a2 = Snap::take(&mut w);
+    let second = Observed { rv: rv2, b: b2, a: a2, sents };
+    Refreshed { limits: lim, first, first_error, second: Some(second), second_error }
+}
+
 /// The unguarded honest execution on the market at landing: did a valid execution exist?
 fn run_oracle(spec: &Spec, route: &Route, cap_c: u64) -> Observed {
     let mut w = build_world(route, &spec.setup);
