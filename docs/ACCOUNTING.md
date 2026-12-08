@@ -159,7 +159,7 @@ limit commits, one atom more is rejected — scenarios `cost-equals-limit`, `cos
 Both are *false rejections of valid executions* (the two valid-but-rejected cases in the Heddle lane of the suite).
 They never cause an unauthorised commit. A client may add an explicit **drift allowance `D`**
 (`ceiling = A_reviewed + D`, `floor = A_reviewed − max_cost`), which raises the worst-case enforced cost to `max_cost + D`
-and is shown to the user as such; the reference harness uses `D = 0`.
+and is shown to the user as such; the reference harness uses `D = 0` and recovers from both false rejections with a *refreshed authorisation* (re-read, re-show, re-approve with the same limits; `harness/tests/refresh.rs`).
 
 The Pre record (`HDDLPRE1`, 96 bytes) and the receipt (`HDDLRCPT` v2, 192 bytes) are emitted with `sol_log_data` and
 carry the measured `W, C, Q, F`, `A`, the ceiling, the floor and every before/after quantity, so the receipt shows
